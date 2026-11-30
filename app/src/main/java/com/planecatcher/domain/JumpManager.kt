@@ -68,6 +68,7 @@ class JumpManager @Inject constructor(
         LocationJump.recharge(prefs.jumpState.first(), clock.now()).map {
             prefs.addPointsSpent(GameRules.JUMP_RECHARGE_COST)
             prefs.setJumpState(it)
+            Unit
         }
     }
 
