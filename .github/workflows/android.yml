@@ -24,6 +24,19 @@ jobs:
       - name: Build debug APK
         run: ./gradlew :app:assembleDebug
 
+      # R28: prove the APK is the final-version build (fails if the new screens' text is missing).
+      - name: Check APK version and features
+        run: |
+          APK=$(ls app/build/outputs/apk/debug/*.apk)
+          echo "APK: $APK"
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | tail -1)
+          "$AAPT" dump badging "$APK" | grep -o "versionName='[^']*'"
+          for s in "Available to spend" "new type bonus" "Recharge now" "Caught ×"; do
+            n=$(unzip -p "$APK" 'classes*.dex' | grep -a -c "$s" || true)
+            echo "\"$s\": $n"
+            [ "$n" -gt 0 ] || { echo "Missing: $s"; exit 1; }
+          done
+
       # R27: name the download after the app version.
       - name: Read app version
         run: echo "APP_VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)" >> "$GITHUB_ENV"
