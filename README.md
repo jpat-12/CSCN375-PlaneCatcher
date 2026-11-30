@@ -16,10 +16,12 @@ CSCN 375 project by Nathaniel Cash and Robert Vander Pyl.
 | Quiz gate: 4 options, curated questions for popular types, generated fallback (model, maker, engines, seats, airline, registration country, altitude) | `core/quiz/` |
 | Wrong answer locks that plane for 1 hour; the retry gets a different question | `core/rules/QuizLock.kt`, `domain/CatchManager.kt` |
 | Collection grid with tier filter, sort by date or rarity, totals and points; detail screen | `ui/collection/` |
-| Tiers (Common 1, Rare 5, Epic 20, Legendary 100) from `assets/tiers.json`, military at least Epic | `core/tier/TierTable.kt` |
+| Tiers (Common 10, Uncommon 20, Rare 50, Epic 75, Legendary 100) from `assets/tiers.json`, military at least Epic | `core/model/Tier.kt`, `core/tier/TierTable.kt` |
+| Scoring: +25 for the first catch of a type, duplicate milestones (10th of a type +100, 25th +250, 50th +500, 100th +1000), catch count per type | `core/progress/Scoring.kt` |
+| Spend points: recharge a cooling-down Location Jump for 250 points (spending never lowers your level) | `domain/JumpManager.kt`, `ui/home/RadarParts.kt` |
 | "Planes nearby" alerts, once per plane, with a minimum-tier filter | `notify/` |
 | Optional background radar (foreground service, no background-location permission) | `service/RadarService.kt` |
-| Location Jump: once per 24 h, up to 3 h, ends on the first catch; cooldown uses a tamper-resistant clock. Pick from 60+ searchable airports or tap anywhere on an OpenStreetMap map | `core/rules/LocationJump.kt`, `data/time/TrustedClock.kt`, `ui/home/JumpSheet.kt` |
+| Location Jump: up to 3 h; a catch, timeout or ending early gives a 24 h cooldown, a wrong answer during the jump ends it with a 3 h cooldown, and the timer says which one is running; cooldown uses a tamper-resistant clock. Pick from 60+ searchable airports or tap anywhere on an OpenStreetMap map | `core/rules/LocationJump.kt`, `data/time/TrustedClock.kt`, `ui/home/JumpSheet.kt` |
 | Onboarding with an offline practice catch, then location and notification permissions (replayable from Settings) | `ui/onboarding/` |
 | Sounds (radar ping, catch, miss, reward) and vibration, each with a setting | `feedback/Feedback.kt`, `res/raw/` |
 | Levels and XP, daily streak, 3 daily challenges, collection sets with bonus points, a collection book of every known type, airline badges. All derived from the collection, so nothing extra is stored | `core/progress/`, `ui/progress/`, `ui/collection/` |
@@ -60,4 +62,4 @@ All tunable numbers live in `core/src/main/kotlin/com/planecatcher/core/rules/Ga
 - adsb.fi is free for personal, non-commercial use, with no uptime guarantee and about 1 request per second. If it fails, the app tries adsb.lol. (The outline's original source, airplanes.live, now needs approval by email before its API can be used.) The app spaces requests at least 2 s apart. A public release would need a licensed data source or a small proxy server.
 - Without a backend, the jump cooldown uses server `Date` headers plus `elapsedRealtime`, so changing the phone clock doesn't reset it. A reboot while offline falls back to the phone clock, but never earlier than the last trusted time.
 - The feature is called "Location Jump" everywhere and doesn't use `VpnService`, in line with Google Play's VPN policy.
-- Not built yet: cloud sync and accounts, leaderboards, share cards, a stats screen.
+- Not built yet: cloud sync and accounts, friends, leaderboards, local events, paid jumps, share cards, a stats screen. These are tracked on the project tracker (see CLAUDE.md).

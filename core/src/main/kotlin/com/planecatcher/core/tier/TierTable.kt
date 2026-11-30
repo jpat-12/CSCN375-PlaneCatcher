@@ -39,10 +39,11 @@ class TierTable(
 
         fun tierForCategory(category: AircraftCategory): Tier = when (category) {
             AircraftCategory.NARROWBODY,
-            AircraftCategory.GENERAL_AVIATION,
-            AircraftCategory.HELICOPTER -> Tier.COMMON
+            AircraftCategory.GENERAL_AVIATION -> Tier.COMMON
+            // R3: the new Uncommon tier sits between everyday airliners and business jets.
+            AircraftCategory.HELICOPTER,
             AircraftCategory.REGIONAL_JET,
-            AircraftCategory.TURBOPROP,
+            AircraftCategory.TURBOPROP -> Tier.UNCOMMON
             AircraftCategory.BUSINESS_JET -> Tier.RARE
             AircraftCategory.WIDEBODY,
             AircraftCategory.MILITARY -> Tier.EPIC

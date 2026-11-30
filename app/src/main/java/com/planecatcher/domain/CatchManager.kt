@@ -3,6 +3,8 @@ package com.planecatcher.domain
 import com.planecatcher.core.catalog.AircraftCatalog
 import com.planecatcher.core.model.GeoPoint
 import com.planecatcher.core.quiz.QuizQuestion
+import com.planecatcher.core.progress.CatchScore
+import com.planecatcher.core.progress.Scoring
 import com.planecatcher.core.radar.NearbyPlane
 import com.planecatcher.core.rules.QuizLock
 import com.planecatcher.data.PhotoRepository
@@ -15,11 +17,16 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 sealed interface CatchResult {
-    data class Caught(val plane: CaughtPlaneEntity) : CatchResult
-    data class Missed(val correctAnswer: String, val retryAtMs: Long) : CatchResult
+    /** [score] breaks down the points (R3 tier, R4 new type, R5 milestone, R6 type count). */
+    data class Caught(val plane: CaughtPlaneEntity, val score: CatchScore) : CatchResult
+    /** [jumpEnded] is true when the wrong answer ended an active Location Jump (R1). */
+    data class Missed(val correctAnswer: String, val retryAtMs: Long, val jumpEnded: Boolean = false) : CatchResult
 }
 
-/** Applies a quiz answer: a right answer catches the plane, a wrong one locks it for an hour. */
+/**
+ * Applies a quiz answer: a right answer catches the plane, a wrong one locks it for an hour.
+ * R1: a wrong answer during a Location Jump also ends the jump (3-hour cooldown).
+ */
 @Singleton
 class CatchManager @Inject constructor(
     private val caughtDao: CaughtPlaneDao,
@@ -42,11 +49,17 @@ class CatchManager @Inject constructor(
         if (!question.isCorrect(choice)) {
             val lock = QuizLock.afterWrongAnswer(plane.hex, now, question.kind)
             lockDao.upsert(QuizLockEntity(lock.planeHex, lock.retryAtMs, lock.failedKind))
-            return CatchResult.Missed(question.correctAnswer, lock.retryAtMs)
+            val jumpEnded = jumpCode != null && jump.onWrongAnswer()
+            return CatchResult.Missed(question.correctAnswer, lock.retryAtMs, jumpEnded)
         }
 
         val a = plane.aircraft
         val photo = photos.cached(a.hex) ?: photos.photoFor(a.hex)
+        val before = Scoring.typeKey(a.typeCode)?.let { caughtDao.countOfType(it) } ?: 0
+        val score = Scoring.scoreNext(
+            com.planecatcher.core.progress.CatchRecord(a.hex, a.typeCode, plane.tier, now),
+            previousOfType = before,
+        )
         val entity = CaughtPlaneEntity(
             hex = a.hex,
             callsign = a.callsign,
@@ -54,7 +67,7 @@ class CatchManager @Inject constructor(
             typeCode = a.typeCode,
             typeName = AircraftCatalog.lookup(a.typeCode)?.fullName,
             tier = plane.tier,
-            points = plane.tier.points,
+            points = score.total,
             caughtAt = now,
             lat = catchCenter.lat,
             lon = catchCenter.lon,
@@ -70,6 +83,6 @@ class CatchManager @Inject constructor(
         lockDao.delete(a.hex)
         // Only a catch made *with* the jump ends it.
         if (jumpCode != null) jump.onPlaneCaught()
-        return CatchResult.Caught(entity)
+        return CatchResult.Caught(entity, score)
     }
 }

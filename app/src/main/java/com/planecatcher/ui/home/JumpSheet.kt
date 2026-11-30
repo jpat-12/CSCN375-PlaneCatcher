@@ -60,8 +60,10 @@ fun JumpSheet(onPick: (JumpTarget) -> Unit, onDismiss: () -> Unit) {
         Column(Modifier.padding(horizontal = 20.dp)) {
             Text("Location Jump", style = MaterialTheme.typography.titleLarge)
             Text(
-                "Move your radar for up to 3 hours. It ends as soon as you catch a plane with it. " +
-                    "You can jump once every 24 hours.",
+                // R1/R2: final-version jump rules.
+                "Move your radar for up to 3 hours. Your first answer ends it: catch a plane and the next jump " +
+                    "unlocks in 24 hours; answer wrong and it unlocks in 3 hours. An unused jump expires after " +
+                    "3 hours and the next unlocks 24 hours later.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 8.dp),
             )
@@ -142,8 +144,8 @@ fun JumpSheet(onPick: (JumpTarget) -> Unit, onDismiss: () -> Unit) {
             title = { Text(if (t.code == JumpDestinations.CUSTOM_CODE) "Jump to this spot?" else "Jump to ${t.code}?") },
             text = {
                 Text(
-                    "Your radar will show planes around ${t.name} for up to 3 hours, or until you catch one. " +
-                        "Your next jump will be available 24 hours after this one ends.",
+                    "Your radar will show planes around ${t.name} for up to 3 hours, or until your first answer. " +
+                        "Catch a plane or let it run out: next jump in 24 hours. Answer wrong: next jump in 3 hours.",
                 )
             },
             confirmButton = { TextButton(onClick = { confirm = null; onPick(t) }) { Text("Jump") } },

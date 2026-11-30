@@ -105,10 +105,20 @@ fun ProgressScreen(vm: ProgressViewModel = hiltViewModel()) {
         SectionCard {
             Text("Points", style = MaterialTheme.typography.titleLarge)
             PointsRow("From catches", p.catchPoints)
+            PointsRow("New type bonuses", p.newTypeBonus) // R4
+            PointsRow("Milestone bonuses", p.milestoneBonus) // R5
             PointsRow("Set bonuses", p.setBonus)
             PointsRow("Challenge rewards", p.challengeBonus)
             HorizontalDivider()
-            PointsRow("Total", p.totalPoints, bold = true)
+            PointsRow("Total earned", p.totalPoints, bold = true)
+            // R8: spending lowers what's available, never your level.
+            if (p.spentPoints > 0) PointsRow("Spent on jump recharges", -p.spentPoints)
+            PointsRow("Available to spend", p.availablePoints, bold = true)
+            Text(
+                "Spend ${com.planecatcher.core.rules.GameRules.JUMP_RECHARGE_COST} points to recharge a Location Jump " +
+                    "from the Map or Camera tab. Spending never lowers your level.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

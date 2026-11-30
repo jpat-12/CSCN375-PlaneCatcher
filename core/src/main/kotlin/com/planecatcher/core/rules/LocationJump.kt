@@ -12,31 +12,56 @@ data class JumpTarget(val code: String, val name: String, val point: GeoPoint)
 data class JumpState(
     val target: JumpTarget? = null,
     val activeUntilMs: Long? = null,
-    /** When the last jump ended. The 24-hour cooldown counts from here. */
+    /** When the last jump ended. The cooldown counts from here. */
     val endedAtMs: Long? = null,
+    /** How long the cooldown after [endedAtMs] lasts (R1: 3 h after a wrong answer, else 24 h). */
+    val cooldownMs: Long = GameRules.JUMP_COOLDOWN_MS,
+    /** Why the last jump ended, so the timer can explain itself (R2). */
+    val endReason: JumpEndReason? = null,
 )
+
+/** R2: why a jump ended. Each has its own cooldown and wording. */
+enum class JumpEndReason(val cooldownMs: Long, val explanation: String) {
+    CAUGHT(GameRules.JUMP_COOLDOWN_MS, "You caught a plane with your last jump"),
+    WRONG_ANSWER(GameRules.JUMP_WRONG_ANSWER_COOLDOWN_MS, "A wrong answer ended your last jump"),
+    EXPIRED(GameRules.JUMP_COOLDOWN_MS, "Your last jump ran out of time"),
+    ENDED_EARLY(GameRules.JUMP_COOLDOWN_MS, "You ended your last jump"),
+    ;
+
+    companion object {
+        fun fromName(name: String?): JumpEndReason? = entries.firstOrNull { it.name == name }
+    }
+}
 
 sealed interface JumpStatus {
     data object Ready : JumpStatus
     data class Active(val target: JumpTarget, val remainingMs: Long) : JumpStatus
-    data class Cooldown(val remainingMs: Long) : JumpStatus
+    data class Cooldown(
+        val remainingMs: Long,
+        val reason: JumpEndReason? = null,
+        val totalMs: Long = GameRules.JUMP_COOLDOWN_MS,
+    ) : JumpStatus
 }
 
 /**
- * Location Jump rules:
- *  - Usable once per 24 hours.
+ * Location Jump rules (final 3-5 page summary, section 3):
  *  - Lasts up to 3 hours.
- *  - Ends as soon as a plane is caught with it, or when the 3 hours run out.
- *  - A wrong answer does not end it.
- *  - The 24-hour cooldown starts when the jump ends, however it ends.
+ *  - A successful catch with it ends it and starts a 24-hour cooldown.
+ *  - An unused jump expires after 3 hours and also starts the 24-hour cooldown.
+ *  - R1: a wrong answer during it ends it and starts a 3-hour cooldown.
+ *  - Ending it early starts the 24-hour cooldown.
+ *  - R8: a cooldown can be skipped by spending points.
  */
 object LocationJump {
 
     /** Folds an expired jump into an ended one. Call before reading or saving state. */
     fun normalize(state: JumpState, nowMs: Long): JumpState {
         val until = state.activeUntilMs ?: return state
-        return if (nowMs >= until) JumpState(endedAtMs = until) else state
+        return if (nowMs >= until) ended(until, JumpEndReason.EXPIRED) else state
     }
+
+    private fun ended(atMs: Long, reason: JumpEndReason) =
+        JumpState(endedAtMs = atMs, cooldownMs = reason.cooldownMs, endReason = reason)
 
     fun status(state: JumpState, nowMs: Long): JumpStatus {
         val s = normalize(state, nowMs)
@@ -46,10 +71,14 @@ object LocationJump {
             return JumpStatus.Active(s.target, remaining)
         }
         val ended = s.endedAtMs ?: return JumpStatus.Ready
-        val readyAt = ended + GameRules.JUMP_COOLDOWN_MS
+        val readyAt = ended + s.cooldownMs
         // If the clock appears to have gone backwards (now < ended) we stay in cooldown;
         // rewinding the phone clock must never unlock a jump early.
-        return if (nowMs < readyAt) JumpStatus.Cooldown(readyAt - nowMs) else JumpStatus.Ready
+        return if (nowMs < readyAt) {
+            JumpStatus.Cooldown((readyAt - nowMs).coerceAtMost(s.cooldownMs), s.endReason, s.cooldownMs)
+        } else {
+            JumpStatus.Ready
+        }
     }
 
     /** Starts a jump. Fails if one is active or the cooldown is still running. */
@@ -64,14 +93,24 @@ object LocationJump {
             )
         }
 
-    /** A plane was caught. If a jump was active, it ends now and the cooldown starts. */
-    fun onPlaneCaught(state: JumpState, nowMs: Long): JumpState = end(state, nowMs)
+    /** A plane was caught. If a jump was active, it ends now and the 24-hour cooldown starts. */
+    fun onPlaneCaught(state: JumpState, nowMs: Long): JumpState = end(state, nowMs, JumpEndReason.CAUGHT)
 
-    /** The user ended the jump early. Same effect as catching a plane. */
-    fun end(state: JumpState, nowMs: Long): JumpState {
+    /** R1: a quiz was answered wrong. If a jump was active, it ends now with the 3-hour cooldown. */
+    fun onWrongAnswer(state: JumpState, nowMs: Long): JumpState = end(state, nowMs, JumpEndReason.WRONG_ANSWER)
+
+    /** Ends an active jump for [reason] (by default the user ended it early). */
+    fun end(state: JumpState, nowMs: Long, reason: JumpEndReason = JumpEndReason.ENDED_EARLY): JumpState {
         val s = normalize(state, nowMs)
-        return if (s.activeUntilMs != null) JumpState(endedAtMs = nowMs) else s
+        return if (s.activeUntilMs != null) ended(nowMs, reason) else s
     }
+
+    /** R8: skips a running cooldown (the caller charges the points). Fails unless cooling down. */
+    fun recharge(state: JumpState, nowMs: Long): Result<JumpState> =
+        when (status(state, nowMs)) {
+            is JumpStatus.Cooldown -> Result.success(JumpState())
+            else -> Result.failure(IllegalStateException("Location Jump is not cooling down"))
+        }
 
     fun isActive(state: JumpState, nowMs: Long): Boolean = status(state, nowMs) is JumpStatus.Active
 }

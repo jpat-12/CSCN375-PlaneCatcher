@@ -5,6 +5,7 @@ import com.planecatcher.core.progress.Progress
 import com.planecatcher.core.progress.ProgressSummary
 import com.planecatcher.data.local.CaughtPlaneDao
 import com.planecatcher.data.local.CaughtPlaneEntity
+import com.planecatcher.data.prefs.UserPrefs
 import com.planecatcher.data.time.TrustedClock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -24,6 +25,7 @@ import javax.inject.Singleton
 class ProgressRepository @Inject constructor(
     private val caughtDao: CaughtPlaneDao,
     private val clock: TrustedClock,
+    private val prefs: UserPrefs,
 ) {
     private fun today(): LocalDate = Progress.dateOf(clock.now(), ZoneId.systemDefault())
 
@@ -31,14 +33,17 @@ class ProgressRepository @Inject constructor(
     val summary: Flow<ProgressSummary> = combine(
         caughtDao.observeAll(),
         ticker(60_000L).map { today() }.distinctUntilChanged(),
-    ) { catches, day -> summarize(catches, day) }
+        prefs.pointsSpent,
+    ) { catches, day, spent -> summarize(catches, day, spent) }
 
-    suspend fun current(): ProgressSummary = summarize(caughtDao.observeAll().first(), today())
+    suspend fun current(): ProgressSummary =
+        summarize(caughtDao.observeAll().first(), today(), prefs.pointsSpent.first())
 
-    private fun summarize(catches: List<CaughtPlaneEntity>, day: LocalDate) =
-        Progress.summarize(catches.map { it.toRecord() }, day, ZoneId.systemDefault())
+    private fun summarize(catches: List<CaughtPlaneEntity>, day: LocalDate, spent: Int) =
+        Progress.summarize(catches.map { it.toRecord() }, day, ZoneId.systemDefault(), spent)
+}
 
-    private fun CaughtPlaneEntity.toRecord() = CatchRecord(
+fun CaughtPlaneEntity.toRecord() = CatchRecord(
         hex = hex,
         typeCode = typeCode,
         tier = tier,
@@ -47,7 +52,6 @@ class ProgressRepository @Inject constructor(
         altitudeFt = altitudeFt,
         distanceMiles = distanceMiles,
     )
-}
 
 /** What a catch unlocked, for the celebration on the quiz result screen. */
 data class Rewards(

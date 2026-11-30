@@ -9,10 +9,22 @@ import java.time.ZoneId
 data class AirlineBadge(val airline: String, val count: Int)
 
 /** One entry in the collection book: an aircraft model and whether it has been caught. */
-data class BookEntry(val name: String, val codes: Set<String>, val category: String, val caught: Boolean)
+data class BookEntry(
+    val name: String,
+    val codes: Set<String>,
+    val category: String,
+    val caught: Boolean,
+    /** R6: how many planes of this model you've caught. */
+    val count: Int = 0,
+)
 
 data class ProgressSummary(
+    /** R3: tier points from every catch. */
     val catchPoints: Int,
+    /** R4: first-catch-of-a-type bonuses. */
+    val newTypeBonus: Int = 0,
+    /** R5: duplicate milestone bonuses. */
+    val milestoneBonus: Int = 0,
     val setBonus: Int,
     val challengeBonus: Int,
     val level: LevelInfo,
@@ -23,15 +35,22 @@ data class ProgressSummary(
     val today: List<ChallengeProgress>,
     val book: List<BookEntry>,
     val airlines: List<AirlineBadge>,
+    /** R6: catches per ICAO type code. */
+    val typeCounts: Map<String, Int> = emptyMap(),
+    /** R8: points spent (on jump recharges). Spending never lowers your level. */
+    val spentPoints: Int = 0,
 ) {
-    val totalPoints: Int get() = catchPoints + setBonus + challengeBonus
+    /** Every point ever earned. Doubles as XP. */
+    val totalPoints: Int get() = catchPoints + newTypeBonus + milestoneBonus + setBonus + challengeBonus
+    /** R8: points left to spend. */
+    val availablePoints: Int get() = (totalPoints - spentPoints).coerceAtLeast(0)
     val typesCaught: Int get() = book.count { it.caught }
 }
 
 /** Turns the list of catches into everything on the progress screens. Pure and deterministic. */
 object Progress {
 
-    fun summarize(catches: List<CatchRecord>, today: LocalDate, zone: ZoneId): ProgressSummary {
+    fun summarize(catches: List<CatchRecord>, today: LocalDate, zone: ZoneId, spentPoints: Int = 0): ProgressSummary {
         val byDay: Map<LocalDate, List<CatchRecord>> = catches.groupBy { dateOf(it.caughtAt, zone) }
 
         // Challenge rewards for every day the player caught something.
@@ -52,24 +71,32 @@ object Progress {
         val caughtTypes = catches.mapNotNull { it.typeCode?.uppercase() }.toSet()
         val sets = CollectionSets.progress(caughtTypes)
         val setBonus = sets.filter { it.complete }.sumOf { it.set.bonus }
-        val catchPoints = catches.sumOf { it.tier.points }
+        val scores = Scoring.score(catches).values
+        val catchPoints = scores.sumOf { it.base }
+        val newTypeBonus = scores.sumOf { it.newTypeBonus }
+        val milestoneBonus = scores.sumOf { it.milestoneBonus }
+        val typeCounts = Scoring.typeCounts(catches)
         val (streak, best) = streaks(byDay.keys, today)
 
         return ProgressSummary(
             catchPoints = catchPoints,
+            newTypeBonus = newTypeBonus,
+            milestoneBonus = milestoneBonus,
             setBonus = setBonus,
             challengeBonus = challengeBonus,
-            level = Levels.infoFor(catchPoints + setBonus + challengeBonus),
+            level = Levels.infoFor(catchPoints + newTypeBonus + milestoneBonus + setBonus + challengeBonus),
             streakDays = streak,
             bestStreakDays = best,
             caughtToday = today in byDay,
             sets = sets,
             today = todayResults,
-            book = book(caughtTypes),
+            book = book(caughtTypes, typeCounts),
             airlines = catches.mapNotNull { Airlines.fromCallsign(it.callsign) }
                 .groupingBy { it }.eachCount()
                 .map { (name, n) -> AirlineBadge(name, n) }
                 .sortedWith(compareByDescending<AirlineBadge> { it.count }.thenBy { it.airline }),
+            typeCounts = typeCounts,
+            spentPoints = spentPoints,
         )
     }
 
@@ -98,11 +125,15 @@ object Progress {
     }
 
     /** Every catalog model, one entry per distinct name (e.g. E75L and E75S are both "E175"). */
-    fun book(caughtTypes: Set<String>): List<BookEntry> =
+    fun book(caughtTypes: Set<String>, typeCounts: Map<String, Int> = emptyMap()): List<BookEntry> =
         AircraftCatalog.all
             .groupBy { it.fullName }
             .map { (name, infos) ->
                 val codes = infos.map { it.code }.toSet()
-                BookEntry(name, codes, infos.first().category.label, codes.any { it in caughtTypes })
+                BookEntry(
+                    name, codes, infos.first().category.label,
+                    caught = codes.any { it in caughtTypes },
+                    count = codes.sumOf { typeCounts[it.uppercase()] ?: 0 },
+                )
             }
 }

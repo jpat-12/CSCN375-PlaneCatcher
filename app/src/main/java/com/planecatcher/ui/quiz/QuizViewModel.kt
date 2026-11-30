@@ -45,11 +45,17 @@ sealed interface QuizUiState {
         val photo: PlanePhoto?,
         val submitting: Boolean = false,
     ) : QuizUiState
-    data class Caught(val plane: CaughtPlaneEntity, val rewards: Rewards? = null) : QuizUiState
+    data class Caught(
+        val plane: CaughtPlaneEntity,
+        val score: com.planecatcher.core.progress.CatchScore,
+        val rewards: Rewards? = null,
+    ) : QuizUiState
     data class Missed(
         val question: QuizQuestion,
         val chosenIndex: Int,
         val retryAtMs: Long,
+        /** R1: the wrong answer ended a Location Jump (3-hour cooldown). */
+        val jumpEnded: Boolean = false,
     ) : QuizUiState
 }
 
@@ -134,7 +140,7 @@ class QuizViewModel @Inject constructor(
             when (result) {
                 is CatchResult.Caught -> {
                     val rewards = Rewards.between(before, progress.current())
-                    _state.value = QuizUiState.Caught(result.plane, rewards.takeIf { it.any })
+                    _state.value = QuizUiState.Caught(result.plane, result.score, rewards.takeIf { it.any })
                     feedback.play(Sfx.CATCH)
                     if (rewards.any) {
                         delay(900)
@@ -142,7 +148,7 @@ class QuizViewModel @Inject constructor(
                     }
                 }
                 is CatchResult.Missed -> {
-                    _state.value = QuizUiState.Missed(asking.question, choice, result.retryAtMs)
+                    _state.value = QuizUiState.Missed(asking.question, choice, result.retryAtMs, result.jumpEnded)
                     feedback.play(Sfx.MISS)
                 }
             }

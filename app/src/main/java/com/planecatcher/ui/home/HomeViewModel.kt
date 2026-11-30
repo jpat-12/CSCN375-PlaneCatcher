@@ -171,6 +171,13 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch { jumpManager.activate(target) }
     }
 
+    /** R8: spend points to skip the jump cooldown. */
+    fun rechargeJump() {
+        viewModelScope.launch {
+            if (jumpManager.recharge().isSuccess) feedback.play(Sfx.REWARD)
+        }
+    }
+
     fun endJump() {
         viewModelScope.launch { jumpManager.endEarly() }
     }

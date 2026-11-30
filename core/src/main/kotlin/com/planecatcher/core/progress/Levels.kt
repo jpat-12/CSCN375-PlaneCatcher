@@ -11,9 +11,12 @@ data class LevelInfo(
     val fraction: Float get() = if (xpForNext == 0) 0f else xpIntoLevel.toFloat() / xpForNext
 }
 
-/** Points double as XP. Level L to L+1 costs 10 x L XP, so early levels come quickly. */
+/**
+ * Points double as XP. Level L to L+1 costs 50 x L XP, so early levels come quickly.
+ * R3: scaled up from 10 x L to match the final-version points (a Common plane is now 10).
+ */
 object Levels {
-    fun xpToAdvance(level: Int): Int = 10 * level
+    fun xpToAdvance(level: Int): Int = 50 * level
 
     fun infoFor(points: Int): LevelInfo {
         var level = 1

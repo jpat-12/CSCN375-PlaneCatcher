@@ -154,7 +154,11 @@ private fun PlanesTab(state: CollectionUiState, vm: CollectionViewModel, onOpen:
 /** Every known aircraft model: caught ones lit up, the rest as greyed-out silhouettes to hunt for. */
 @Composable
 private fun BookTab(p: ProgressSummary) {
-    val entries = p.book.sortedWith(compareByDescending<com.planecatcher.core.progress.BookEntry> { it.caught }.thenBy { it.name })
+    val entries = p.book.sortedWith(
+        compareByDescending<com.planecatcher.core.progress.BookEntry> { it.caught }
+            .thenByDescending { it.count }
+            .thenBy { it.name },
+    )
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 110.dp),
         modifier = Modifier.fillMaxSize(),
@@ -195,6 +199,10 @@ private fun BookTab(p: ProgressSummary) {
                         color = if (e.caught) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(e.category, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                    // R6: duplicates of this model.
+                    if (e.count > 0) {
+                        Text("Caught ×${e.count}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    }
                 }
             }
         }

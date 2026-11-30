@@ -25,8 +25,20 @@ object GameRules {
     /** A Location Jump lasts at most this long. */
     const val JUMP_DURATION_MS = 3 * HOUR_MS
 
-    /** After a jump ends, the next one is available after this long. */
+    /** After a jump ends (catch, timeout or ended early), the next one is available after this long. */
     const val JUMP_COOLDOWN_MS = 24 * HOUR_MS
+
+    /** R1: a wrong answer during a jump ends it, with this shorter cooldown. */
+    const val JUMP_WRONG_ANSWER_COOLDOWN_MS = 3 * HOUR_MS
+
+    /** R8: points it costs to recharge a cooling-down Location Jump. */
+    const val JUMP_RECHARGE_COST = 250
+
+    /** R4: bonus for the first catch of an aircraft type. */
+    const val NEW_TYPE_BONUS = 25
+
+    /** R5: bonus points when you catch your Nth plane of the same type. */
+    val DUPLICATE_MILESTONES: Map<Int, Int> = mapOf(10 to 100, 25 to 250, 50 to 500, 100 to 1000)
 
     /** Normal poll interval while the radar is active. */
     const val POLL_INTERVAL_MS = 30_000L
