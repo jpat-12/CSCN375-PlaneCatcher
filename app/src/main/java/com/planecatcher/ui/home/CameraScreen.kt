@@ -98,6 +98,13 @@ fun CameraScreen(
     }
     val useCamera = cameraMode && deviceHasCamera && !cameraFailed && hasCameraPermission(context)
 
+    val spotted by vm.spotted.collectAsStateWithLifecycle()
+    // R42: one tap on a catchable plane goes straight to its question; otherwise show its details.
+    val tapPlane: (String) -> Unit = { hex ->
+        val plane = state.radar.planes.firstOrNull { it.hex == hex }
+        if (plane != null && state.actionFor(plane) == RowAction.Catch) onStartCatch(hex) else vm.onPlaneTapped(hex)
+    }
+
     val heading by rememberCameraHeading()
     val inRange = state.radar.planes.filter { it.inRange }.sortedBy { it.distanceMiles }
 
@@ -131,15 +138,6 @@ fun CameraScreen(
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.weight(1f),
             )
-            progress?.let { p ->
-                Pill("Lv ${p.level.level} · ${p.totalPoints} pts")
-                if (p.streakDays > 0) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.LocalFireDepartment, null, tint = Color(0xFFFF8A3D), modifier = Modifier.size(18.dp))
-                        Text("${p.streakDays}", style = MaterialTheme.typography.labelLarge)
-                    }
-                }
-            }
             if (deviceHasCamera) {
                 FilledTonalIconButton(
                     onClick = {
@@ -161,6 +159,17 @@ fun CameraScreen(
                 }
             }
         }
+
+        progress?.let { PlayerHud(it) }
+        SpottedBanner(
+            plane = spotted,
+            metric = state.settings.useMetric,
+            onCatch = { hex ->
+                vm.clearSpotted(dismissed = false)
+                onStartCatch(hex)
+            },
+            onDismiss = { vm.clearSpotted(dismissed = true) },
+        )
 
         val jump = state.jump
         if (jump is JumpStatus.Active) {
@@ -197,7 +206,7 @@ fun CameraScreen(
                 planes = state.radar.planes,
                 caughtHexes = state.caughtHexes,
                 isJump = state.radar.jumpTarget != null,
-                onPlaneTap = vm::onPlaneTapped,
+                onPlaneTap = tapPlane,
                 modifier = Modifier.fillMaxWidth(0.92f).align(Alignment.CenterHorizontally),
             )
             BlipCard(spacing = 4.dp) {
@@ -215,9 +224,9 @@ fun CameraScreen(
                     inRange.forEach { p ->
                         PlaneRow(
                             plane = p,
-                            caught = p.hex in state.caughtHexes,
+                            action = state.actionFor(p),
                             metric = state.settings.useMetric,
-                            onClick = { vm.onPlaneTapped(p.hex) },
+                            onClick = { tapPlane(p.hex) },
                         )
                     }
                     RadarStatus(state, inRange.size)

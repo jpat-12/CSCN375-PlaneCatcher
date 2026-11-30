@@ -73,6 +73,12 @@ fun MapScreen(
     var showJumpSheet by rememberJumpSheetState()
     RadarScreenEffects(vm, state, requestedHex, onRequestHandled)
     val inRange = state.radar.planes.filter { it.inRange }
+    val spotted by vm.spotted.collectAsStateWithLifecycle()
+    // R42: one tap on a catchable plane goes straight to its question.
+    val tapPlane: (String) -> Unit = { hex ->
+        val plane = state.radar.planes.firstOrNull { it.hex == hex }
+        if (plane != null && state.actionFor(plane) == RowAction.Catch) onStartCatch(hex) else vm.onPlaneTapped(hex)
+    }
     val tierColors = Tier.entries.associateWith { it.color.toArgb() }
 
     LazyColumn(
@@ -81,6 +87,17 @@ fun MapScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item { Text("Map", style = MaterialTheme.typography.headlineLarge) }
+        item {
+            SpottedBanner(
+                plane = spotted,
+                metric = state.settings.useMetric,
+                onCatch = { hex ->
+                    vm.clearSpotted(dismissed = false)
+                    onStartCatch(hex)
+                },
+                onDismiss = { vm.clearSpotted(dismissed = true) },
+            )
+        }
         item {
             Box(
                 Modifier
@@ -94,7 +111,7 @@ fun MapScreen(
                     center = state.radar.center,
                     isJump = state.radar.jumpTarget != null,
                     tierColors = tierColors,
-                    onPlaneTap = vm::onPlaneTapped,
+                    onPlaneTap = tapPlane,
                     modifier = Modifier.fillMaxSize(),
                 )
                 Text(
@@ -122,9 +139,9 @@ fun MapScreen(
                     inRange.sortedBy { it.distanceMiles }.forEach { p ->
                         PlaneRow(
                             plane = p,
-                            caught = p.hex in state.caughtHexes,
+                            action = state.actionFor(p),
                             metric = state.settings.useMetric,
-                            onClick = { vm.onPlaneTapped(p.hex) },
+                            onClick = { tapPlane(p.hex) },
                         )
                     }
                 }

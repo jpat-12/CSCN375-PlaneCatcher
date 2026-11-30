@@ -44,11 +44,16 @@ sealed interface QuizUiState {
         val question: QuizQuestion,
         val photo: PlanePhoto?,
         val submitting: Boolean = false,
+        /** R44: the answer just tapped, shown green or red for a moment before the result. */
+        val chosen: Int? = null,
     ) : QuizUiState
     data class Caught(
         val plane: CaughtPlaneEntity,
         val score: com.planecatcher.core.progress.CatchScore,
         val rewards: Rewards? = null,
+        /** R45: level before and after, so the XP bar can fill on screen. */
+        val levelBefore: com.planecatcher.core.progress.LevelInfo? = null,
+        val levelAfter: com.planecatcher.core.progress.LevelInfo? = null,
     ) : QuizUiState
     data class Missed(
         val question: QuizQuestion,
@@ -126,7 +131,7 @@ class QuizViewModel @Inject constructor(
     fun answer(choice: Int) {
         val asking = _state.value as? QuizUiState.Asking ?: return
         if (asking.submitting) return
-        _state.value = asking.copy(submitting = true)
+        _state.value = asking.copy(submitting = true, chosen = choice)
         viewModelScope.launch {
             val radar = tracker.state.value
             val before = progress.current()
@@ -139,19 +144,29 @@ class QuizViewModel @Inject constructor(
             )
             when (result) {
                 is CatchResult.Caught -> {
-                    val rewards = Rewards.between(before, progress.current())
-                    _state.value = QuizUiState.Caught(result.plane, result.score, rewards.takeIf { it.any })
+                    val after = progress.current()
+                    val rewards = Rewards.between(before, after)
+                    // R44: let the green answer register before the celebration.
                     feedback.play(Sfx.CATCH)
+                    delay(REVEAL_MS)
+                    _state.value = QuizUiState.Caught(
+                        result.plane, result.score, rewards.takeIf { it.any },
+                        levelBefore = before.level, levelAfter = after.level,
+                    )
                     if (rewards.any) {
                         delay(900)
                         feedback.play(Sfx.REWARD)
                     }
                 }
                 is CatchResult.Missed -> {
-                    _state.value = QuizUiState.Missed(asking.question, choice, result.retryAtMs, result.jumpEnded)
                     feedback.play(Sfx.MISS)
+                    delay(REVEAL_MS)
+                    _state.value = QuizUiState.Missed(asking.question, choice, result.retryAtMs, result.jumpEnded)
                 }
             }
         }
     }
 }
+
+/** R44: how long the tapped answer shows green or red before moving on. */
+private const val REVEAL_MS = 900L

@@ -71,6 +71,10 @@ class HomeViewModel @Inject constructor(
     private data class PopupSelection(val plane: NearbyPlane, val photo: PlanePhoto?, val loading: Boolean)
 
     private val selection = MutableStateFlow<PopupSelection?>(null)
+
+    /** R43: a plane that just flew into range, shown as a tap-to-catch banner instead of a blocking dialog. */
+    private val _spotted = MutableStateFlow<NearbyPlane?>(null)
+    val spotted: StateFlow<NearbyPlane?> = _spotted
     private val dismissedAt get() = popupMemory.dismissedAt
     private val autoShown get() = popupMemory.autoShown
     private var photoJob: Job? = null
@@ -107,15 +111,20 @@ class HomeViewModel @Inject constructor(
         // Auto pop-up: the nearest uncaught, unlocked plane that hasn't been shown or recently dismissed.
         viewModelScope.launch {
             combine(tracker.state, caught, locks, ::Triple).collect { (radar, caughtSet, lockMap) ->
+                val t = clock.now()
                 pendingHex?.let { hex ->
                     radar.planes.firstOrNull { it.hex == hex }?.let {
                         pendingHex = null
-                        open(it)
+                        _spotted.value = it
                         return@collect
                     }
                 }
-                if (selection.value != null) return@collect
-                val t = clock.now()
+                // Drop the banner once its plane is caught, locked or out of range; keep it live otherwise.
+                _spotted.value?.let { cur ->
+                    val live = radar.planes.firstOrNull { it.hex == cur.hex && it.inRange }
+                    _spotted.value = live?.takeIf { it.hex !in caughtSet && (lockMap[it.hex] ?: 0L) <= t }
+                }
+                if (selection.value != null || _spotted.value != null) return@collect
                 val candidate = radar.planes.firstOrNull { p ->
                     p.inRange &&
                         p.hex !in caughtSet &&
@@ -125,7 +134,7 @@ class HomeViewModel @Inject constructor(
                 }
                 if (candidate != null) {
                     autoShown += candidate.hex
-                    open(candidate)
+                    _spotted.value = candidate
                     feedback.play(Sfx.PING)
                 }
             }
@@ -151,10 +160,16 @@ class HomeViewModel @Inject constructor(
         tracker.state.value.planes.firstOrNull { it.hex == hex }?.let(::open)
     }
 
-    /** Opens the pop-up for [hex] now, or as soon as the radar sees it (e.g. from a notification). */
+    /** Shows [hex] as the spotted banner now, or as soon as the radar sees it (e.g. from a notification). */
     fun requestPopup(hex: String) {
         val plane = tracker.state.value.planes.firstOrNull { it.hex == hex }
-        if (plane != null) open(plane) else pendingHex = hex
+        if (plane != null) _spotted.value = plane else pendingHex = hex
+    }
+
+    /** R43: the banner was tapped (catch started) or swiped away. */
+    fun clearSpotted(dismissed: Boolean) {
+        _spotted.value?.let { if (dismissed) dismissedAt[it.hex] = clock.now() }
+        _spotted.value = null
     }
 
     fun dismissPopup() {

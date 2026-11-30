@@ -50,6 +50,13 @@ fun RadarView(
         animationSpec = infiniteRepeatable(tween(4_000, easing = LinearEasing), RepeatMode.Restart),
         label = "sweepAngle",
     )
+    // R46: uncatched blips pulse so the eye goes straight to what can be caught.
+    val pulse by rememberInfiniteTransition(label = "pulse").animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1_400, easing = LinearEasing), RepeatMode.Restart),
+        label = "pulseT",
+    )
     val accent = MaterialTheme.colorScheme.primary
     val ringColor = accent.copy(alpha = 0.45f)
     val centerColor = if (isJump) Color(0xFFFF8F00) else MaterialTheme.colorScheme.onBackground
@@ -105,7 +112,8 @@ fun RadarView(
             if (caught) {
                 drawCircle(tc, 6.dp.toPx(), pos, style = Stroke(2.dp.toPx()))
             } else {
-                drawCircle(tc.copy(alpha = 0.3f), 12.dp.toPx(), pos)
+                drawCircle(tc.copy(alpha = 0.45f * (1f - pulse)), (8f + 14f * pulse).dp.toPx(), pos)
+                drawCircle(tc.copy(alpha = 0.3f), 10.dp.toPx(), pos)
                 drawCircle(tc, 6.dp.toPx(), pos)
             }
         }
