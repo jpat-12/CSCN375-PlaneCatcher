@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -54,7 +56,9 @@ import com.planecatcher.core.model.Tier
 import com.planecatcher.core.progress.ProgressSummary
 import com.planecatcher.core.progress.SetProgress
 import com.planecatcher.data.local.CaughtPlaneEntity
+import com.planecatcher.ui.common.BlipCard
 import com.planecatcher.ui.common.PlanePhoto
+import com.planecatcher.ui.common.StatTile
 import com.planecatcher.ui.common.TierBadge
 import com.planecatcher.ui.common.formatDate
 import com.planecatcher.ui.theme.color
@@ -67,16 +71,18 @@ fun CollectionScreen(onOpen: (String) -> Unit, vm: CollectionViewModel = hiltVie
     val progress by vm.progress.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(0) }
 
-    Column(Modifier.fillMaxSize().padding(top = 72.dp)) {
-        FeaturedPlane(best(state.planes), onOpen)
+    // R34: Hangar header of the Radar Night look: title, stat tiles, best catch.
+    Column(Modifier.fillMaxSize().padding(top = 12.dp)) {
+        Text("Hangar", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(horizontal = 16.dp))
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Stat("${state.totalCaught}", "planes")
-            Stat("${progress?.typesCaught ?: 0}/${progress?.book?.size ?: 0}", "types")
-            Stat("${progress?.totalPoints ?: state.totalPoints}", "points")
+            StatTile("${state.totalCaught}", "caught", Modifier.weight(1f))
+            StatTile("${progress?.typesCaught ?: 0}/${progress?.book?.size ?: 0}", "types", Modifier.weight(1f))
+            StatTile("${progress?.totalPoints ?: state.totalPoints}", "points", Modifier.weight(1f))
         }
+        FeaturedPlane(best(state.planes), onOpen)
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -87,6 +93,7 @@ fun CollectionScreen(onOpen: (String) -> Unit, vm: CollectionViewModel = hiltVie
                     onClick = { tab = i },
                     label = { Text(title) },
                     shape = RoundedCornerShape(50),
+                    colors = blipChipColors(),
                 )
             }
         }
@@ -115,19 +122,20 @@ private fun PlanesTab(state: CollectionUiState, vm: CollectionViewModel, onOpen:
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = state.tierFilter == null, onClick = { vm.setFilter(null) }, label = { Text("All") })
+                    FilterChip(selected = state.tierFilter == null, onClick = { vm.setFilter(null) }, label = { Text("All") }, colors = blipChipColors())
                     Tier.entries.forEach { tier ->
                         FilterChip(
                             selected = state.tierFilter == tier,
                             onClick = { vm.setFilter(if (state.tierFilter == tier) null else tier) },
                             label = { Text("${tier.displayName} (${state.countByTier[tier] ?: 0})") },
+                            colors = blipChipColors(),
                         )
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Sort:", modifier = Modifier.padding(top = 6.dp))
                     CollectionSort.entries.forEach { s ->
-                        FilterChip(selected = state.sort == s, onClick = { vm.setSort(s) }, label = { Text(s.label) })
+                        FilterChip(selected = state.sort == s, onClick = { vm.setSort(s) }, label = { Text(s.label) }, colors = blipChipColors())
                     }
                 }
             }
@@ -304,8 +312,13 @@ private fun PlaneTile(plane: CaughtPlaneEntity, onClick: () -> Unit) {
     Box(
         Modifier
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(20.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .border(
+                if (plane.tier == Tier.LEGENDARY) 2.dp else 1.dp,
+                if (plane.tier >= Tier.EPIC) plane.tier.color else MaterialTheme.colorScheme.outlineVariant,
+                RoundedCornerShape(16.dp),
+            )
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -342,45 +355,53 @@ private fun PlaneTile(plane: CaughtPlaneEntity, onClick: () -> Unit) {
 private fun best(list: List<CaughtPlaneEntity>): CaughtPlaneEntity? =
     list.maxWithOrNull(compareBy<CaughtPlaneEntity> { it.tier.ordinal }.thenBy { it.caughtAt })
 
-/** The big plane at the top of the mockup: your rarest (then newest) catch. */
+/** R34: your rarest (then newest) catch, as one compact card above the grid. */
 @Composable
 private fun FeaturedPlane(plane: CaughtPlaneEntity?, onOpen: (String) -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    BlipCard(
+        Modifier
+            .padding(start = 16.dp, end = 16.dp, bottom = 10.dp)
+            .then(if (plane != null) Modifier.clickable { onOpen(plane.hex) } else Modifier),
+        padding = 12.dp,
+        highlight = plane?.tier?.takeIf { it == Tier.LEGENDARY }?.let { Tier.LEGENDARY.color },
     ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(170.dp)
-                .clip(RoundedCornerShape(28.dp))
-                .then(if (plane != null) Modifier.clickable { onOpen(plane.hex) } else Modifier),
-            contentAlignment = Alignment.Center,
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             if (plane?.photoUrl != null) {
-                PlanePhoto(plane.photoUrl, plane.tier, Modifier.fillMaxSize())
+                PlanePhoto(plane.photoUrl, plane.tier, Modifier.size(width = 96.dp, height = 64.dp))
             } else {
                 Icon(
                     Icons.Filled.Flight,
                     contentDescription = null,
-                    tint = plane?.tier?.color ?: Color(0xFFE53935),
-                    modifier = Modifier.size(150.dp).rotate(45f),
+                    tint = plane?.tier?.color ?: MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(56.dp).rotate(45f),
                 )
             }
-        }
-        if (plane != null) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
-                Text(
-                    plane.typeName ?: plane.typeCode ?: "Unknown type",
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                TierBadge(plane.tier, Modifier.padding(start = 8.dp))
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                if (plane != null) {
+                    Text("Your best catch", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        plane.typeName ?: plane.typeCode ?: "Unknown type",
+                        style = MaterialTheme.typography.titleLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    TierBadge(plane.tier, Modifier.padding(top = 2.dp))
+                } else {
+                    Text("Your Hangar is empty", style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        "Catch your first plane from the Radar tab",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
-            Text("Your best catch", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } else {
-            Text("Catch your first plane on the Camera tab", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp))
         }
     }
 }
+
+@Composable
+private fun blipChipColors() = FilterChipDefaults.filterChipColors(
+    selectedContainerColor = MaterialTheme.colorScheme.primary,
+    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+    selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
+)

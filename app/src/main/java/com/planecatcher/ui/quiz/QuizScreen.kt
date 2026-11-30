@@ -1,19 +1,29 @@
 package com.planecatcher.ui.quiz
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
@@ -21,19 +31,27 @@ import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -42,6 +60,10 @@ import com.planecatcher.ui.common.PlanePhoto
 import com.planecatcher.ui.common.TierBadge
 import com.planecatcher.ui.common.formatDuration
 import com.planecatcher.ui.theme.color
+import kotlinx.coroutines.delay
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
 
 @Composable
 fun QuizScreen(
@@ -71,12 +93,12 @@ fun QuizScreen(
                 Icon(Icons.Filled.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(48.dp))
                 Text("This plane's quiz is locked", style = MaterialTheme.typography.headlineSmall)
                 Text("Try again in ${formatDuration(s.retryAtMs - now)}. You can still try other planes.")
-                Button(onClick = onDone) { Text("Back to radar") }
+                Button(onClick = onDone) { Text("Keep hunting") }
             }
             is QuizUiState.Asking -> Asking(s, vm::answer)
             is QuizUiState.Caught -> Caught(s, onDone = onDone, onView = { onOpenCollection(s.plane.hex) })
             is QuizUiState.Missed -> {
-                Text("Not quite!", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.error)
+                Text("It got away!", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.error)
                 Text(s.question.prompt, style = MaterialTheme.typography.titleMedium)
                 Text("You answered: ${s.question.options[s.chosenIndex]}")
                 Text("Correct answer: ${s.question.correctAnswer}", color = MaterialTheme.colorScheme.primary)
@@ -93,7 +115,7 @@ fun QuizScreen(
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
-                Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text("Back to radar") }
+                Button(onClick = onDone, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Keep hunting", style = MaterialTheme.typography.titleMedium) }
             }
         }
     }
@@ -110,7 +132,12 @@ private fun Asking(s: QuizUiState.Asking, onAnswer: (Int) -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+    // R35: catch card of the Radar Night look: tier, type name, then the question.
     TierBadge(s.plane.tier)
+    Text(
+        AircraftCatalog.lookup(a.typeCode)?.fullName ?: a.typeCode ?: "Unknown aircraft",
+        style = MaterialTheme.typography.headlineMedium,
+    )
     Text(
         "Answer correctly to catch ${a.callsign ?: a.registration ?: "this plane"}. " +
             // R15: the plane was snapshotted when the quiz opened, so leaving range doesn't matter.
@@ -119,25 +146,28 @@ private fun Asking(s: QuizUiState.Asking, onAnswer: (Int) -> Unit) {
     )
     Text(s.question.prompt, style = MaterialTheme.typography.headlineSmall)
     s.question.options.forEachIndexed { i, option ->
-        Button(
-            onClick = { onAnswer(i) },
-            enabled = !s.submitting,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-            ),
-        ) {
-            Text("${'A' + i}.  $option", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
+        val look = when {
+            s.chosen == null -> AnswerLook.Idle
+            i == s.question.correctIndex -> AnswerLook.Right
+            i == s.chosen -> AnswerLook.Wrong
+            else -> AnswerLook.Dim
         }
+        AnswerButton("${'A' + i}.  $option", look, enabled = !s.submitting, onClick = { onAnswer(i) })
     }
+    Text(
+        "Miss it and this plane locks for ${formatDuration(com.planecatcher.core.rules.GameRules.QUIZ_LOCK_MS)}.",
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
+/** R45: the catch celebration: spark burst, points counting up, XP bar filling, then back to the hunt. */
 @Composable
 private fun Caught(s: QuizUiState.Caught, onDone: () -> Unit, onView: () -> Unit) {
     val scale = remember { Animatable(0.2f) }
     val spin = remember { Animatable(-180f) }
     val fade = remember { Animatable(0f) }
+    val burst = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         fade.animateTo(1f, tween(250))
         spin.animateTo(0f, tween(600))
@@ -145,27 +175,56 @@ private fun Caught(s: QuizUiState.Caught, onDone: () -> Unit, onView: () -> Unit
     LaunchedEffect(Unit) {
         scale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow))
     }
+    LaunchedEffect(Unit) { burst.animateTo(1f, tween(1100, easing = FastOutSlowInEasing)) }
+    var pointsTarget by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) { pointsTarget = s.score.total }
+    val points by animateIntAsState(pointsTarget, tween(1200, delayMillis = 300), label = "points")
+
     val p = s.plane
+    val tierColor = p.tier.color
+    val accent = MaterialTheme.colorScheme.primary
     Column(
         Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Spacer(Modifier.size(12.dp))
-        Icon(
-            Icons.Filled.Verified,
-            contentDescription = null,
-            tint = p.tier.color,
-            modifier = Modifier.size(96.dp).scale(scale.value).rotate(spin.value).alpha(fade.value),
-        )
-        Text("Caught!", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary)
+        Box(Modifier.fillMaxWidth().height(180.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize()) {
+                val t = burst.value
+                val maxR = size.minDimension * 0.55f
+                for (i in 0 until 28) {
+                    val angle = Math.toRadians(i * (360.0 / 28) + (i % 3) * 7.0)
+                    val r = maxR * t * (0.6f + (i % 4) * 0.13f)
+                    val c = Offset(
+                        center.x + (r * cos(angle)).toFloat(),
+                        center.y + (r * sin(angle)).toFloat(),
+                    )
+                    drawCircle(
+                        color = if (i % 2 == 0) tierColor else accent,
+                        radius = (if (i % 3 == 0) 6f else 4f) * density * (1f - t * 0.6f),
+                        center = c,
+                        alpha = (1f - t).coerceIn(0f, 1f),
+                    )
+                }
+                drawCircle(tierColor.copy(alpha = 0.18f * (1f - t)), radius = maxR * t, center = center)
+            }
+            Icon(
+                Icons.Filled.Verified,
+                contentDescription = null,
+                tint = tierColor,
+                modifier = Modifier.size(104.dp).scale(scale.value).rotate(spin.value).alpha(fade.value),
+            )
+        }
+        Text("Caught!", style = MaterialTheme.typography.displayMedium, color = accent)
         TierBadge(p.tier)
         Text(
             p.typeName ?: AircraftCatalog.lookup(p.typeCode)?.fullName ?: p.typeCode ?: "Unknown type",
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.headlineSmall,
+            textAlign = TextAlign.Center,
         )
-        Text("+${s.score.total} points", style = MaterialTheme.typography.titleMedium)
+        Text("+$points", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onSurface)
         ScoreBreakdown(s.score)
+        if (s.levelBefore != null && s.levelAfter != null) XpBar(s.levelBefore, s.levelAfter)
         s.rewards?.let { RewardsCard(it) }
         if (p.jumpCode != null) {
             Text(
@@ -174,9 +233,101 @@ private fun Caught(s: QuizUiState.Caught, onDone: () -> Unit, onView: () -> Unit
                 textAlign = TextAlign.Center,
             )
         }
-        PlanePhoto(p.photoUrl, p.tier, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
-        Button(onClick = onView, modifier = Modifier.fillMaxWidth()) { Text("View in collection") }
-        OutlinedButton(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text("Back to radar") }
+        Button(onClick = onDone, modifier = Modifier.fillMaxWidth().height(56.dp)) {
+            Text("Keep hunting", style = MaterialTheme.typography.titleMedium)
+        }
+        OutlinedButton(onClick = onView, modifier = Modifier.fillMaxWidth()) { Text("View in Hangar") }
+    }
+}
+
+/** R45: XP bar that fills from where you were to where you are, rolling over on a level-up. */
+@Composable
+private fun XpBar(before: com.planecatcher.core.progress.LevelInfo, after: com.planecatcher.core.progress.LevelInfo) {
+    val fill = remember { Animatable(before.fraction) }
+    var shownLevel by remember { mutableIntStateOf(before.level) }
+    LaunchedEffect(Unit) {
+        delay(400)
+        if (after.level > before.level) {
+            fill.animateTo(1f, tween(700))
+            shownLevel = after.level
+            fill.snapTo(0f)
+        }
+        fill.animateTo(after.fraction, tween(800))
+    }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth()) {
+            Text("Level $shownLevel", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Text(
+                "${after.xpForNext - after.xpIntoLevel} XP to level ${after.level + 1}",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        LinearProgressIndicator(
+            progress = { fill.value },
+            modifier = Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(50)),
+            trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            strokeCap = StrokeCap.Round,
+            gapSize = 0.dp,
+            drawStopIndicator = {},
+        )
+    }
+}
+
+private enum class AnswerLook { Idle, Right, Wrong, Dim }
+
+private val RightGreen = Color(0xFF3DDC84)
+private val WrongRed = Color(0xFFFF6B6B)
+
+/** R44: an answer that lights up green or red (with a shake) the moment you tap it. */
+@Composable
+private fun AnswerButton(text: String, look: AnswerLook, enabled: Boolean, onClick: () -> Unit) {
+    val shake = remember { Animatable(0f) }
+    LaunchedEffect(look) {
+        if (look == AnswerLook.Wrong) {
+            for (x in listOf(-14f, 12f, -9f, 6f, -3f, 0f)) shake.animateTo(x, tween(55))
+        }
+    }
+    val pop by animateFloatAsState(if (look == AnswerLook.Right) 1.04f else 1f, spring(dampingRatio = 0.4f), label = "pop")
+    val c = MaterialTheme.colorScheme
+    val edge = when (look) {
+        AnswerLook.Right -> RightGreen
+        AnswerLook.Wrong -> WrongRed
+        else -> c.outline
+    }
+    val fill = when (look) {
+        AnswerLook.Right -> RightGreen.copy(alpha = 0.18f)
+        AnswerLook.Wrong -> WrongRed.copy(alpha = 0.18f)
+        else -> c.surfaceContainer
+    }
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 58.dp)
+            .offset { IntOffset(shake.value.roundToInt(), 0) }
+            .scale(pop)
+            .alpha(if (look == AnswerLook.Dim) 0.45f else 1f),
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(if (look == AnswerLook.Idle || look == AnswerLook.Dim) 1.5.dp else 2.5.dp, edge),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = fill,
+            contentColor = c.onSurface,
+            disabledContainerColor = fill,
+            disabledContentColor = c.onSurface,
+        ),
+    ) {
+        Text(
+            text + when (look) {
+                AnswerLook.Right -> "  ✓"
+                AnswerLook.Wrong -> "  ✗"
+                else -> ""
+            },
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Start,
+            style = MaterialTheme.typography.titleSmall,
+        )
     }
 }
 
@@ -226,5 +377,5 @@ private fun RewardsCard(r: com.planecatcher.domain.Rewards) {
 @Composable
 private fun Message(text: String, onDone: () -> Unit) {
     Text(text, style = MaterialTheme.typography.titleMedium)
-    Button(onClick = onDone) { Text("Back to radar") }
+    Button(onClick = onDone) { Text("Keep hunting") }
 }

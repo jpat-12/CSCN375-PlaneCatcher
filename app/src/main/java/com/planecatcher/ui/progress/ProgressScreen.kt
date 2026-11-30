@@ -60,8 +60,6 @@ fun ProgressScreen(vm: ProgressViewModel = hiltViewModel()) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text("Progress", style = MaterialTheme.typography.headlineMedium)
-
         SectionCard {
             Text("Level ${p.level.level}", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
             Text(p.level.title, style = MaterialTheme.typography.titleMedium)
@@ -116,7 +114,7 @@ fun ProgressScreen(vm: ProgressViewModel = hiltViewModel()) {
             PointsRow("Available to spend", p.availablePoints, bold = true)
             Text(
                 "Spend ${com.planecatcher.core.rules.GameRules.JUMP_RECHARGE_COST} points to recharge a Location Jump " +
-                    "from the Map or Camera tab. Spending never lowers your level.",
+                    "from the Radar or Map tab. Spending never lowers your level.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -151,10 +149,6 @@ private fun PointsRow(label: String, value: Int, bold: Boolean = false) {
 
 @Composable
 private fun SectionCard(content: @Composable () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
-    }
+    // R36: same card as the rest of the Radar Night screens.
+    com.planecatcher.ui.common.BlipCard(spacing = 8.dp) { content() }
 }

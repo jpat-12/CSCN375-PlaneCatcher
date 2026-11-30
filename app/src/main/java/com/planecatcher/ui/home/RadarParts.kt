@@ -4,6 +4,35 @@ import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.ui.graphics.StrokeCap
+import com.planecatcher.ui.common.formatDuration
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.filled.Flight
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.text.style.TextOverflow
+import com.planecatcher.core.catalog.AircraftCatalog
+import com.planecatcher.core.radar.NearbyPlane
+import com.planecatcher.ui.common.TierBadge
+import com.planecatcher.ui.theme.color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -41,7 +70,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.planecatcher.core.rules.GameRules
 import com.planecatcher.core.rules.JumpDestinations
 import com.planecatcher.core.rules.JumpStatus
-import com.planecatcher.ui.common.formatDuration
 
 /**
  * Keeps the radar polling while the calling screen is visible, keeps the screen awake
@@ -84,7 +112,7 @@ fun RadarScreenEffects(
     }
 }
 
-/** The plane pop-up and the Location Jump sheet, shared by Camera and Map. */
+/** The plane pop-up and the Location Jump sheet, shared by Radar and Map. */
 @Composable
 fun RadarOverlays(
     vm: HomeViewModel,
@@ -248,3 +276,195 @@ fun Notice(text: String) {
 /** Remembers whether the Location Jump sheet is open. */
 @Composable
 fun rememberJumpSheetState() = remember { mutableStateOf(false) }
+
+/** What a plane row's button says: R42 one-tap catch. */
+sealed interface RowAction {
+    data object Catch : RowAction
+    data object Caught : RowAction
+    data class Locked(val text: String) : RowAction
+}
+
+/** R42: the action for [plane] given what's caught and locked. */
+fun HomeUiState.actionFor(plane: NearbyPlane): RowAction = when {
+    plane.hex in caughtHexes -> RowAction.Caught
+    else -> lockedUntil(plane.hex)?.let { RowAction.Locked(formatDuration(it - nowMs)) } ?: RowAction.Catch
+}
+
+/**
+ * R33/R42: one plane in an "in range" list (Radar and Map): tier-coloured plane, type, tier,
+ * distance and altitude, and a Catch button. One tap on the row starts the catch.
+ */
+@Composable
+fun PlaneRow(plane: NearbyPlane, action: RowAction, metric: Boolean, onClick: () -> Unit) {
+    val a = plane.aircraft
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            Icons.Filled.Flight,
+            contentDescription = null,
+            tint = plane.tier.color,
+            modifier = Modifier.size(28.dp).rotate((a.headingDeg ?: 45.0).toFloat()),
+        )
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(
+                AircraftCatalog.lookup(a.typeCode)?.fullName ?: a.typeCode ?: "Unknown aircraft",
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                listOfNotNull(
+                    plane.tier.displayName,
+                    "+${plane.tier.points}",
+                    com.planecatcher.ui.common.formatDistance(plane.distanceMiles, metric),
+                    a.altitudeFt?.let { com.planecatcher.ui.common.formatAltitude(it, metric) },
+                ).joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                color = plane.tier.color,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        when (action) {
+            RowAction.Catch -> Text(
+                "CATCH",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(MaterialTheme.colorScheme.primary)
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+            )
+            RowAction.Caught -> Text("✓ Caught", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            is RowAction.Locked -> Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Lock, contentDescription = "Locked", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                Text(" ${action.text}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/**
+ * R43: "Plane spotted" banner that slides in when a plane enters range. One tap starts the catch;
+ * the X snoozes it. Replaces the old blocking pop-up dialog.
+ */
+@Composable
+fun SpottedBanner(plane: NearbyPlane?, metric: Boolean, onCatch: (String) -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+    // Keep the last plane so the exit animation still has something to draw.
+    var last by remember { mutableStateOf(plane) }
+    if (plane != null) last = plane
+    AnimatedVisibility(
+        visible = plane != null,
+        enter = slideInVertically { -it } + fadeIn(),
+        exit = slideOutVertically { -it } + fadeOut(),
+        modifier = modifier,
+    ) {
+        val p = last ?: return@AnimatedVisibility
+        val pulse by rememberInfiniteTransition(label = "spotted").animateFloat(
+            initialValue = 0.35f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse),
+            label = "glow",
+        )
+        val tc = p.tier.color
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(MaterialTheme.colorScheme.primaryContainer)
+                .border(2.dp, tc.copy(alpha = pulse), RoundedCornerShape(18.dp))
+                .clickable { onCatch(p.hex) }
+                .padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Filled.Flight, contentDescription = null, tint = tc, modifier = Modifier.size(34.dp).rotate(45f))
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text(
+                    "${p.tier.displayName} spotted!",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = tc,
+                )
+                Text(
+                    (AircraftCatalog.lookup(p.aircraft.typeCode)?.fullName ?: p.aircraft.typeCode ?: "Unknown aircraft") +
+                        " · " + com.planecatcher.ui.common.formatDistance(p.distanceMiles, metric) + " · tap to catch",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            IconButton(onClick = onDismiss) {
+                Icon(Icons.Filled.Close, contentDescription = "Not now", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/** R46: game HUD for the radar home: level and XP bar, streak, and today's three challenges. */
+@Composable
+fun PlayerHud(p: com.planecatcher.core.progress.ProgressSummary, modifier: Modifier = Modifier) {
+    val xp by animateFloatAsState(p.level.fraction, tween(900), label = "xp")
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "LV ${p.level.level}",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Text(
+                "  ${p.level.title}",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (p.streakDays > 0) {
+                Icon(Icons.Filled.LocalFireDepartment, null, tint = Color(0xFFFF8A3D), modifier = Modifier.size(20.dp))
+                Text("${p.streakDays}  ", style = MaterialTheme.typography.titleMedium)
+            }
+            Text("${p.availablePoints} pts", style = MaterialTheme.typography.titleMedium)
+        }
+        LinearProgressIndicator(
+            progress = { xp },
+            modifier = Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(50)),
+            trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            strokeCap = StrokeCap.Round,
+            gapSize = 0.dp,
+            drawStopIndicator = {},
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            p.today.forEach { c ->
+                val done = c.complete
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (done) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer)
+                        .border(1.dp, if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
+                        .padding(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        c.challenge.title,
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        minLines = 2,
+                    )
+                    Text(
+                        if (done) "✓ +${c.challenge.reward}" else "${c.progress.coerceAtMost(c.challenge.goal)}/${c.challenge.goal} · +${c.challenge.reward}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+        }
+    }
+}

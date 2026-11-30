@@ -21,16 +21,19 @@ import androidx.compose.ui.unit.sp
 import com.planecatcher.R
 import com.planecatcher.core.model.Tier
 
-// Look from the presentation mockup: charcoal background, lighter rounded tiles,
-// a white pill switcher with a light-blue selection, and the rounded Nunito font.
-// Contrast stays high on purpose: interviewees use their phones outdoors.
-val Charcoal = Color(0xFF2B2B2B)
-val Tile = Color(0xFF3D3D3D)
-val TileHigh = Color(0xFF4A4A4A)
-val PillBlue = Color(0xFFCFE3F7)
-val SkyBlue = Color(0xFF9CCBF5)
-val RadarGreen = Color(0xFF3DFFA2)
-val InkDark = Color(0xFF1C1C1E)
+// R30: "Radar Night" look, taken from the Blip title slide: near-black ground, amber radar
+// accents, Rajdhani headings for a cockpit feel and Nunito for reading. Contrast stays high on
+// purpose: interviewees use their phones outdoors (Sunlight mode below is the daylight version).
+val Night = Color(0xFF0C0B08)
+val NightBar = Color(0xFF12110D)
+val Tile = Color(0xFF1A1813)
+val TileHigh = Color(0xFF24211A)
+val TileEdge = Color(0xFF2E2A20)
+val Amber = Color(0xFFFFB21E)
+val AmberDeep = Color(0xFF2A210C)
+val OnAmber = Color(0xFF1A1300)
+val Paper = Color(0xFFF3EEE2)
+val Muted = Color(0xFFA39C8C)
 
 val Nunito = FontFamily(
     Font(R.font.nunito_regular, FontWeight.Normal),
@@ -39,59 +42,77 @@ val Nunito = FontFamily(
     Font(R.font.nunito_extrabold, FontWeight.ExtraBold),
 )
 
+/** Squared display face for headings, numbers and the BLIP wordmark (OFL, bundled). */
+val Rajdhani = FontFamily(
+    Font(R.font.rajdhani_semibold, FontWeight.SemiBold),
+    Font(R.font.rajdhani_bold, FontWeight.Bold),
+)
+
 private val Scheme = darkColorScheme(
-    primary = SkyBlue,
-    onPrimary = Color(0xFF0D2B45),
-    primaryContainer = PillBlue,
-    onPrimaryContainer = InkDark,
-    secondary = RadarGreen,
-    onSecondary = Color(0xFF00210F),
-    background = Charcoal,
-    onBackground = Color.White,
-    surface = Charcoal,
-    onSurface = Color.White,
+    primary = Amber,
+    onPrimary = OnAmber,
+    primaryContainer = AmberDeep,
+    onPrimaryContainer = Amber,
+    secondary = Color(0xFFFFD54F),
+    onSecondary = OnAmber,
+    secondaryContainer = TileHigh,
+    onSecondaryContainer = Paper,
+    background = Night,
+    onBackground = Paper,
+    surface = Night,
+    onSurface = Paper,
     surfaceVariant = Tile,
-    onSurfaceVariant = Color(0xFFC9C9CE),
+    onSurfaceVariant = Muted,
+    surfaceContainerLowest = Night,
+    surfaceContainerLow = NightBar,
     surfaceContainer = Tile,
     surfaceContainerHigh = TileHigh,
-    surfaceContainerHighest = Color(0xFF555555),
-    outline = Color(0xFF8A8A90),
+    surfaceContainerHighest = Color(0xFF302C22),
+    outline = Color(0xFF5A5242),
+    outlineVariant = TileEdge,
     error = Color(0xFFFF6B6B),
     onError = Color.Black,
 )
 
-/** Sunlight mode: white background, near-black text and deep colours that stay readable outdoors. */
+/** Sunlight mode: white background, near-black text and a deep amber that stays readable outdoors. */
 private val SunlightScheme = lightColorScheme(
-    primary = Color(0xFF0B5CAD),
+    primary = Color(0xFF8A5100),
     onPrimary = Color.White,
-    primaryContainer = PillBlue,
-    onPrimaryContainer = InkDark,
-    secondary = Color(0xFF006B3F),
+    primaryContainer = Color(0xFFFFE3B0),
+    onPrimaryContainer = Color(0xFF2B1A00),
+    secondary = Color(0xFF6B4E00),
     onSecondary = Color.White,
+    secondaryContainer = Color(0xFFEDEAE3),
+    onSecondaryContainer = Color.Black,
     background = Color.White,
     onBackground = Color.Black,
     surface = Color.White,
     onSurface = Color.Black,
-    surfaceVariant = Color(0xFFEDEFF2),
-    onSurfaceVariant = Color(0xFF2E3338),
-    surfaceContainer = Color(0xFFEEF0F3),
-    surfaceContainerHigh = Color(0xFFE2E5E9),
-    surfaceContainerHighest = Color(0xFFD8DCE1),
-    outline = Color(0xFF4A5560),
+    surfaceVariant = Color(0xFFF1EEE8),
+    onSurfaceVariant = Color(0xFF3A352C),
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFF7F5F1),
+    surfaceContainer = Color(0xFFF1EEE8),
+    surfaceContainerHigh = Color(0xFFE7E3DB),
+    surfaceContainerHighest = Color(0xFFDCD7CD),
+    outline = Color(0xFF5A5242),
+    outlineVariant = Color(0xFFCFC8BA),
     error = Color(0xFFB00020),
     onError = Color.White,
 )
 
 private val AppTypography: Typography = Typography().let { t ->
     fun TextStyle.n(weight: FontWeight? = null) = copy(fontFamily = Nunito, fontWeight = weight ?: fontWeight)
+    // Rajdhani runs small for its point size, so headings get a little extra.
+    fun TextStyle.r(size: Int) = copy(fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = size.sp, lineHeight = (size + 4).sp)
     Typography(
-        displayLarge = t.displayLarge.n(FontWeight.ExtraBold),
-        displayMedium = t.displayMedium.n(FontWeight.ExtraBold),
-        displaySmall = t.displaySmall.n(FontWeight.ExtraBold),
-        headlineLarge = t.headlineLarge.n(FontWeight.Bold),
-        headlineMedium = t.headlineMedium.n(FontWeight.Bold),
-        headlineSmall = t.headlineSmall.n(FontWeight.Bold),
-        titleLarge = t.titleLarge.n(FontWeight.Bold),
+        displayLarge = t.displayLarge.r(60),
+        displayMedium = t.displayMedium.r(48),
+        displaySmall = t.displaySmall.r(40),
+        headlineLarge = t.headlineLarge.r(36),
+        headlineMedium = t.headlineMedium.r(30),
+        headlineSmall = t.headlineSmall.r(26),
+        titleLarge = t.titleLarge.r(24),
         titleMedium = t.titleMedium.n(FontWeight.Bold),
         titleSmall = t.titleSmall.n(FontWeight.SemiBold),
         bodyLarge = t.bodyLarge.n(),

@@ -4,13 +4,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
+import androidx.compose.material3.TabRowDefaults
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,18 +21,27 @@ import androidx.compose.ui.unit.dp
 import com.planecatcher.ui.progress.ProgressScreen
 import com.planecatcher.ui.settings.SettingsScreen
 
-/** Behind the mockup's profile button: your progress and the app settings. */
+/** R31: the "Me" tab: your progress and the app settings. */
 @Composable
-fun ProfileScreen(onBack: () -> Unit, onReplayTutorial: () -> Unit) {
+fun ProfileScreen(onReplayTutorial: () -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize()) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(8.dp)) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
-            Text("Profile", style = MaterialTheme.typography.titleLarge)
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 20.dp, top = 12.dp, end = 20.dp)) {
+            Text("Me", style = MaterialTheme.typography.headlineLarge)
         }
-        TabRow(selectedTabIndex = tab) {
-            Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Progress") })
-            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Settings") })
+        TabRow(
+            selectedTabIndex = tab,
+            containerColor = MaterialTheme.colorScheme.background,
+            contentColor = MaterialTheme.colorScheme.primary,
+            indicator = { positions ->
+                TabRowDefaults.SecondaryIndicator(
+                    Modifier.tabIndicatorOffset(positions[tab]),
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            },
+        ) {
+            Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Progress", style = MaterialTheme.typography.titleSmall) })
+            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Settings", style = MaterialTheme.typography.titleSmall) })
         }
         if (tab == 0) ProgressScreen() else SettingsScreen(onReplayTutorial = onReplayTutorial)
     }
