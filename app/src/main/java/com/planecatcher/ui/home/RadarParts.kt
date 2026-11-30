@@ -4,6 +4,16 @@ import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.filled.Flight
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.text.style.TextOverflow
+import com.planecatcher.core.catalog.AircraftCatalog
+import com.planecatcher.core.radar.NearbyPlane
+import com.planecatcher.ui.common.TierBadge
+import com.planecatcher.ui.theme.color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -84,7 +94,7 @@ fun RadarScreenEffects(
     }
 }
 
-/** The plane pop-up and the Location Jump sheet, shared by Camera and Map. */
+/** The plane pop-up and the Location Jump sheet, shared by Radar and Map. */
 @Composable
 fun RadarOverlays(
     vm: HomeViewModel,
@@ -248,3 +258,48 @@ fun Notice(text: String) {
 /** Remembers whether the Location Jump sheet is open. */
 @Composable
 fun rememberJumpSheetState() = remember { mutableStateOf(false) }
+
+/**
+ * R33: one plane in an "in range" list (Radar and Map): tier-coloured plane, type, callsign,
+ * distance and altitude, and its tier badge. Tap opens the catch pop-up.
+ */
+@Composable
+fun PlaneRow(plane: NearbyPlane, caught: Boolean, metric: Boolean, onClick: () -> Unit) {
+    val a = plane.aircraft
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            Icons.Filled.Flight,
+            contentDescription = null,
+            tint = plane.tier.color,
+            modifier = Modifier.size(26.dp).rotate((a.headingDeg ?: 45.0).toFloat()),
+        )
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(
+                AircraftCatalog.lookup(a.typeCode)?.fullName ?: a.typeCode ?: "Unknown aircraft",
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                listOfNotNull(
+                    a.displayName,
+                    com.planecatcher.ui.common.formatDistance(plane.distanceMiles, metric),
+                    a.altitudeFt?.let { com.planecatcher.ui.common.formatAltitude(it, metric) },
+                    if (caught) "caught" else null,
+                ).joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        TierBadge(plane.tier)
+    }
+}

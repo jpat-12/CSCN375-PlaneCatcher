@@ -1,37 +1,30 @@
 package com.planecatcher.ui.nav
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ManageAccounts
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Radar
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -51,13 +44,11 @@ import com.planecatcher.ui.onboarding.OnboardingViewModel
 import com.planecatcher.ui.onboarding.TutorialCatch
 import com.planecatcher.ui.profile.ProfileScreen
 import com.planecatcher.ui.quiz.QuizScreen
-import com.planecatcher.ui.theme.InkDark
-import com.planecatcher.ui.theme.PillBlue
 
 private object Routes {
     const val ONBOARDING = "onboarding"
     const val COLLECTION = "collection"
-    const val CAMERA = "camera"
+    const val CAMERA = "radar"
     const val MAP = "map"
     const val PROFILE = "profile"
     const val TUTORIAL = "tutorial"
@@ -67,13 +58,14 @@ private object Routes {
     fun detail(hex: String) = "detail/$hex"
 }
 
-private data class Tab(val route: String, val label: String)
+private data class Tab(val route: String, val label: String, val icon: ImageVector)
 
-/** The three tabs of the mockup's top pill switcher. */
+/** R31: bottom tab bar of the Radar Night look. The radar is home; the camera is a button on it. */
 private val tabs = listOf(
-    Tab(Routes.COLLECTION, "Collection"),
-    Tab(Routes.CAMERA, "Camera"),
-    Tab(Routes.MAP, "Map"),
+    Tab(Routes.CAMERA, "Radar", Icons.Filled.Radar),
+    Tab(Routes.MAP, "Map", Icons.Filled.Map),
+    Tab(Routes.COLLECTION, "Hangar", Icons.Filled.GridView),
+    Tab(Routes.PROFILE, "Me", Icons.Filled.Person),
 )
 
 @Composable
@@ -95,7 +87,17 @@ fun AppNav(
         if (requestedHex != null && onboardingDone && route != Routes.CAMERA && route != Routes.MAP) nav.switchTab(Routes.CAMERA)
     }
 
-    Scaffold { padding ->
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        bottomBar = {
+            if (onTab) {
+                Column {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    BottomTabs(selected = route, onSelect = { nav.switchTab(it) })
+                }
+            }
+        },
+    ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             NavHost(navController = nav, startDestination = startDestination, modifier = Modifier.fillMaxSize()) {
                 composable(Routes.ONBOARDING) {
@@ -122,7 +124,7 @@ fun AppNav(
                     )
                 }
                 composable(Routes.PROFILE) {
-                    ProfileScreen(onBack = { nav.popBackStack() }, onReplayTutorial = { nav.navigate(Routes.TUTORIAL) })
+                    ProfileScreen(onReplayTutorial = { nav.navigate(Routes.TUTORIAL) })
                 }
                 composable(Routes.TUTORIAL) {
                     val vm: OnboardingViewModel = hiltViewModel()
@@ -143,57 +145,27 @@ fun AppNav(
                     PlaneDetailScreen(onBack = { nav.popBackStack() })
                 }
             }
-
-            if (onTab) {
-                Row(
-                    Modifier.align(Alignment.TopCenter).padding(top = 10.dp, start = 12.dp, end = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    PillSwitcher(selected = route, onSelect = { nav.switchTab(it) })
-                    // Profile button (the mockup's person-and-gear icon): progress and settings.
-                    Box(
-                        Modifier
-                            .size(44.dp)
-                            .shadow(4.dp, CircleShape)
-                            .clip(CircleShape)
-                            .background(Color.White)
-                            .clickable { nav.navigate(Routes.PROFILE) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(Icons.Filled.ManageAccounts, contentDescription = "Profile and settings", tint = InkDark)
-                    }
-                }
-            }
         }
     }
 }
 
-/** White pill with the selected tab in light blue, as in the mockup. */
 @Composable
-private fun PillSwitcher(selected: String?, onSelect: (String) -> Unit) {
-    Row(
-        Modifier
-            .shadow(4.dp, RoundedCornerShape(50))
-            .clip(RoundedCornerShape(50))
-            .background(Color.White)
-            .padding(4.dp),
-    ) {
+private fun BottomTabs(selected: String?, onSelect: (String) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    NavigationBar(containerColor = c.surfaceContainerLow, tonalElevation = 0.dp) {
         tabs.forEach { tab ->
-            val isSelected = tab.route == selected
-            Text(
-                tab.label,
-                style = MaterialTheme.typography.titleSmall,
-                color = InkDark,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(if (isSelected) PillBlue else Color.Transparent)
-                    .semantics {
-                        role = Role.Tab
-                        this.selected = isSelected
-                    }
-                    .clickable { onSelect(tab.route) }
-                    .padding(horizontal = 16.dp, vertical = 9.dp),
+            NavigationBarItem(
+                selected = tab.route == selected,
+                onClick = { onSelect(tab.route) },
+                icon = { Icon(tab.icon, contentDescription = null) },
+                label = { Text(tab.label, style = MaterialTheme.typography.labelMedium) },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = c.primary,
+                    selectedTextColor = c.primary,
+                    indicatorColor = c.primaryContainer,
+                    unselectedIconColor = c.onSurfaceVariant,
+                    unselectedTextColor = c.onSurfaceVariant,
+                ),
             )
         }
     }

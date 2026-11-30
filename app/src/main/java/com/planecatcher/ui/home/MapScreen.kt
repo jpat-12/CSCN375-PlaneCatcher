@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -34,6 +35,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.planecatcher.ui.common.BlipCard
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -75,15 +77,17 @@ fun MapScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 76.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        item { Text("Map", style = MaterialTheme.typography.headlineLarge) }
         item {
             Box(
                 Modifier
                     .fillMaxWidth()
                     .height(320.dp)
-                    .clip(RoundedCornerShape(28.dp)),
+                    .clip(RoundedCornerShape(24.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(24.dp)),
             ) {
                 PlaneMap(
                     planes = state.radar.planes,
@@ -107,20 +111,21 @@ fun MapScreen(
         }
 
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Nearby Aircraft:", style = MaterialTheme.typography.titleLarge)
-                    if (inRange.isEmpty()) {
-                        RadarStatus(state, 0)
-                    } else {
-                        inRange.forEach { p ->
-                            NearbyRow(
-                                plane = p,
-                                caught = p.hex in state.caughtHexes,
-                                metric = state.settings.useMetric,
-                                onClick = { vm.onPlaneTapped(p.hex) },
-                            )
-                        }
+            BlipCard(spacing = 4.dp) {
+                Text(
+                    if (inRange.isEmpty()) "Nearby aircraft" else "Nearby aircraft · ${inRange.size}",
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                if (inRange.isEmpty()) {
+                    RadarStatus(state, 0)
+                } else {
+                    inRange.sortedBy { it.distanceMiles }.forEach { p ->
+                        PlaneRow(
+                            plane = p,
+                            caught = p.hex in state.caughtHexes,
+                            metric = state.settings.useMetric,
+                            onClick = { vm.onPlaneTapped(p.hex) },
+                        )
                     }
                 }
             }
@@ -138,30 +143,6 @@ fun MapScreen(
     }
 
     RadarOverlays(vm, state, showJumpSheet, { showJumpSheet = false }, onStartCatch)
-}
-
-@Composable
-private fun NearbyRow(plane: NearbyPlane, caught: Boolean, metric: Boolean, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(12.dp).background(plane.tier.color, CircleShape))
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(
-                AircraftCatalog.lookup(plane.aircraft.typeCode)?.fullName ?: plane.aircraft.typeCode ?: "Unknown aircraft",
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                "${plane.aircraft.displayName} · ${plane.tier.displayName}${if (caught) " · caught" else ""}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Text(formatDistance(plane.distanceMiles, metric), color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
 }
 
 /** osmdroid map: you (or your jump point), the 10-mile catch ring, and a marker per plane. */
@@ -206,8 +187,8 @@ private fun PlaneMap(
                 view.overlays.add(
                     Polygon(view).apply {
                         points = Polygon.pointsAsCircle(c, GameRules.CATCH_RANGE_MILES * Geo.KM_PER_MILE * 1000)
-                        fillPaint.color = android.graphics.Color.argb(30, 156, 203, 245)
-                        outlinePaint.color = android.graphics.Color.argb(200, 30, 110, 200)
+                        fillPaint.color = android.graphics.Color.argb(36, 255, 178, 30)
+                        outlinePaint.color = android.graphics.Color.argb(230, 255, 178, 30)
                         outlinePaint.strokeWidth = 4f
                         setOnClickListener { _, _, _ -> false }
                     },
