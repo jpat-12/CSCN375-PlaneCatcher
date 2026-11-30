@@ -29,6 +29,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.planecatcher.core.catalog.AircraftCatalog
 import com.planecatcher.core.catalog.Airlines
 import com.planecatcher.core.catalog.RegistrationCountries
+import com.planecatcher.ui.common.BlipCard
 import com.planecatcher.ui.common.PlanePhoto
 import com.planecatcher.ui.common.TierBadge
 import com.planecatcher.ui.common.formatAltitude
@@ -53,7 +54,7 @@ fun PlaneDetailScreen(onBack: () -> Unit, vm: PlaneDetailViewModel = hiltViewMod
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
-            Text("Plane details", style = MaterialTheme.typography.titleLarge)
+            Text("Hangar", style = MaterialTheme.typography.titleLarge)
         }
         val p = plane ?: return@Column
         val info = AircraftCatalog.lookup(p.typeCode)
@@ -73,9 +74,11 @@ fun PlaneDetailScreen(onBack: () -> Unit, vm: PlaneDetailViewModel = hiltViewMod
             val pts = score?.total ?: p.points
             Text("$pts points", style = MaterialTheme.typography.titleMedium)
         }
-        Text(p.typeName ?: info?.fullName ?: p.typeCode ?: "Unknown type", style = MaterialTheme.typography.headlineSmall)
+        Text(p.typeName ?: info?.fullName ?: p.typeCode ?: "Unknown type", style = MaterialTheme.typography.headlineMedium)
 
-        HorizontalDivider()
+        // R36: details grouped into Radar Night cards.
+        BlipCard(spacing = 6.dp) {
+        Text("Aircraft", style = MaterialTheme.typography.titleLarge)
         StatRow("Registration", p.registration)
         StatRow("Registered in", RegistrationCountries.fromRegistration(p.registration))
         StatRow("Callsign", p.callsign)
@@ -87,7 +90,9 @@ fun PlaneDetailScreen(onBack: () -> Unit, vm: PlaneDetailViewModel = hiltViewMod
         StatRow("Typical range", info?.rangeNm?.takeIf { it > 0 }?.let { "%,d nm".format(it) })
         StatRow("Military", if (p.isMilitary) "Yes" else null)
         StatRow("ICAO address", p.hex.uppercase())
-        HorizontalDivider()
+        }
+        BlipCard(spacing = 6.dp) {
+        Text("Your catch", style = MaterialTheme.typography.titleLarge)
         StatRow("Caught", formatDateTime(p.caughtAt))
         StatRow("Caught from", formatLatLon(p.lat, p.lon))
         StatRow("Via Location Jump", p.jumpCode)
@@ -98,11 +103,11 @@ fun PlaneDetailScreen(onBack: () -> Unit, vm: PlaneDetailViewModel = hiltViewMod
             StatRow("New type bonus", sc.newTypeBonus.takeIf { it > 0 }?.let { "+$it" })
             StatRow("Milestone bonus", sc.milestoneBonus.takeIf { it > 0 }?.let { "+$it" })
         }
+        }
 
         // R6/R7: this type's history: every airframe you've caught and the next milestone.
-        if (sameType.isNotEmpty()) {
-            HorizontalDivider()
-            Text("Your ${info?.fullName ?: p.typeCode} collection", style = MaterialTheme.typography.titleMedium)
+        if (sameType.isNotEmpty()) BlipCard(spacing = 6.dp) {
+            Text("Your ${info?.fullName ?: p.typeCode} collection", style = MaterialTheme.typography.titleLarge)
             val next = com.planecatcher.core.progress.Scoring.nextMilestone(sameType.size)
             Text(
                 "Caught ${sameType.size} ${if (sameType.size == 1) "time" else "times"}" +

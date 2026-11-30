@@ -110,7 +110,12 @@ private fun Asking(s: QuizUiState.Asking, onAnswer: (Int) -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+    // R35: catch card of the Radar Night look: tier, type name, then the question.
     TierBadge(s.plane.tier)
+    Text(
+        AircraftCatalog.lookup(a.typeCode)?.fullName ?: a.typeCode ?: "Unknown aircraft",
+        style = MaterialTheme.typography.headlineMedium,
+    )
     Text(
         "Answer correctly to catch ${a.callsign ?: a.registration ?: "this plane"}. " +
             // R15: the plane was snapshotted when the quiz opened, so leaving range doesn't matter.
@@ -119,18 +124,30 @@ private fun Asking(s: QuizUiState.Asking, onAnswer: (Int) -> Unit) {
     )
     Text(s.question.prompt, style = MaterialTheme.typography.headlineSmall)
     s.question.options.forEachIndexed { i, option ->
-        Button(
+        OutlinedButton(
             onClick = { onAnswer(i) },
             enabled = !s.submitting,
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+            border = androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
                 contentColor = MaterialTheme.colorScheme.onSurface,
             ),
         ) {
-            Text("${'A' + i}.  $option", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
+            Text(
+                "${'A' + i}.  $option",
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Start,
+                style = MaterialTheme.typography.titleSmall,
+            )
         }
     }
+    Text(
+        "Miss it and this plane locks for ${formatDuration(com.planecatcher.core.rules.GameRules.QUIZ_LOCK_MS)}.",
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @Composable
@@ -175,7 +192,7 @@ private fun Caught(s: QuizUiState.Caught, onDone: () -> Unit, onView: () -> Unit
             )
         }
         PlanePhoto(p.photoUrl, p.tier, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
-        Button(onClick = onView, modifier = Modifier.fillMaxWidth()) { Text("View in collection") }
+        Button(onClick = onView, modifier = Modifier.fillMaxWidth()) { Text("View in Hangar") }
         OutlinedButton(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text("Back to radar") }
     }
 }

@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.planecatcher.core.catalog.AircraftCatalog
+import com.planecatcher.ui.theme.color
 import com.planecatcher.ui.common.PlanePhoto
 import com.planecatcher.ui.common.TierBadge
 import com.planecatcher.ui.common.formatAltitude
@@ -44,8 +45,13 @@ fun PlanePopup(
     val a = popup.plane.aircraft
     val info = AircraftCatalog.lookup(a.typeCode)
     Dialog(onDismissRequest = onDismiss) {
+        // R35: dark catch card edged in the plane's tier colour.
         Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+            border = androidx.compose.foundation.BorderStroke(
+                if (popup.plane.tier == com.planecatcher.core.model.Tier.LEGENDARY) 2.dp else 1.dp,
+                if (popup.plane.tier.atLeast(com.planecatcher.core.model.Tier.EPIC)) popup.plane.tier.color else MaterialTheme.colorScheme.outlineVariant,
+            ),
         ) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -94,7 +100,7 @@ fun PlanePopup(
 
                 Spacer(Modifier.height(4.dp))
                 when {
-                    popup.caught -> Text("Already in your collection ✓", color = MaterialTheme.colorScheme.primary)
+                    popup.caught -> Text("Already in your Hangar ✓", color = MaterialTheme.colorScheme.primary)
                     popup.lockedUntilMs != null -> Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                         Text(
@@ -109,7 +115,7 @@ fun PlanePopup(
                         onClick = onStartCatch,
                         enabled = !popup.caught && popup.lockedUntilMs == null,
                         modifier = Modifier.weight(1f),
-                    ) { Text("Start Catch") }
+                    ) { Text("Catch it") }
                 }
             }
         }

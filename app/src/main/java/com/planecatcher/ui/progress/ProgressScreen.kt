@@ -149,10 +149,6 @@ private fun PointsRow(label: String, value: Int, bold: Boolean = false) {
 
 @Composable
 private fun SectionCard(content: @Composable () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
-    }
+    // R36: same card as the rest of the Radar Night screens.
+    com.planecatcher.ui.common.BlipCard(spacing = 8.dp) { content() }
 }
