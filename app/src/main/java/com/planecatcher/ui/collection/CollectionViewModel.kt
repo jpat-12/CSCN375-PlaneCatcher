@@ -15,6 +15,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import com.planecatcher.domain.toRecord
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
@@ -80,4 +83,15 @@ class PlaneDetailViewModel @Inject constructor(
 
     val useMetric: StateFlow<Boolean> = prefs.settings.map { it.useMetric }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /** R3-R6: this catch's points under the current rules, rescored from the whole collection. */
+    val score: StateFlow<com.planecatcher.core.progress.CatchScore?> = dao.observeAll()
+        .map { all -> com.planecatcher.core.progress.Scoring.score(all.map { it.toRecord() })[hex] }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** R7: every airframe of this plane's type you've caught. */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val sameType: StateFlow<List<CaughtPlaneEntity>> = dao.observe(hex)
+        .flatMapLatest { p -> p?.typeCode?.let { dao.observeType(it) } ?: flowOf(emptyList()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 }

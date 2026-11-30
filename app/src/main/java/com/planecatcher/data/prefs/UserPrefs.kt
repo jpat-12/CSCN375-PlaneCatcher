@@ -5,11 +5,14 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.planecatcher.core.model.GeoPoint
 import com.planecatcher.core.model.Tier
+import com.planecatcher.core.rules.GameRules
+import com.planecatcher.core.rules.JumpEndReason
 import com.planecatcher.core.rules.JumpState
 import com.planecatcher.core.rules.JumpTarget
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -58,6 +61,11 @@ class UserPrefs @Inject constructor(@ApplicationContext private val context: Con
         val jumpLon = doublePreferencesKey("jump_lon")
         val jumpActiveUntil = longPreferencesKey("jump_active_until")
         val jumpEndedAt = longPreferencesKey("jump_ended_at")
+        val jumpCooldownMs = longPreferencesKey("jump_cooldown_ms")
+        val jumpEndReason = stringPreferencesKey("jump_end_reason")
+
+        /** R8: points spent so far (on jump recharges). */
+        val pointsSpent = intPreferencesKey("points_spent")
     }
 
     private val data: Flow<Preferences> = context.dataStore.data
@@ -91,8 +99,17 @@ class UserPrefs @Inject constructor(@ApplicationContext private val context: Con
             target = target,
             activeUntilMs = until.takeIf { target != null },
             endedAtMs = p[Keys.jumpEndedAt],
+            cooldownMs = p[Keys.jumpCooldownMs] ?: GameRules.JUMP_COOLDOWN_MS,
+            endReason = JumpEndReason.fromName(p[Keys.jumpEndReason]),
         )
     }.distinctUntilChanged()
+
+    /** R8: total points spent. */
+    val pointsSpent: Flow<Int> = data.map { it[Keys.pointsSpent] ?: 0 }.distinctUntilChanged()
+
+    suspend fun addPointsSpent(points: Int) = context.dataStore.edit {
+        it[Keys.pointsSpent] = (it[Keys.pointsSpent] ?: 0) + points
+    }
 
     suspend fun setOnboardingDone() = context.dataStore.edit { it[Keys.onboardingDone] = true }
     suspend fun setAlertsEnabled(v: Boolean) = context.dataStore.edit { it[Keys.alertsEnabled] = v }
@@ -122,5 +139,8 @@ class UserPrefs @Inject constructor(@ApplicationContext private val context: Con
         }
         val ended = s.endedAtMs
         if (ended != null) p[Keys.jumpEndedAt] = ended else p -= Keys.jumpEndedAt
+        p[Keys.jumpCooldownMs] = s.cooldownMs
+        val reason = s.endReason
+        if (reason != null) p[Keys.jumpEndReason] = reason.name else p -= Keys.jumpEndReason
     }
 }

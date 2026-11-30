@@ -40,6 +40,8 @@ import com.planecatcher.ui.common.formatLatLon
 fun PlaneDetailScreen(onBack: () -> Unit, vm: PlaneDetailViewModel = hiltViewModel()) {
     val plane by vm.plane.collectAsStateWithLifecycle()
     val metric by vm.useMetric.collectAsStateWithLifecycle()
+    val score by vm.score.collectAsStateWithLifecycle()
+    val sameType by vm.sameType.collectAsStateWithLifecycle()
     val uri = LocalUriHandler.current
 
     Column(
@@ -68,7 +70,8 @@ fun PlaneDetailScreen(onBack: () -> Unit, vm: PlaneDetailViewModel = hiltViewMod
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             TierBadge(p.tier)
-            Text("${p.points} ${if (p.points == 1) "point" else "points"}", style = MaterialTheme.typography.titleMedium)
+            val pts = score?.total ?: p.points
+            Text("$pts points", style = MaterialTheme.typography.titleMedium)
         }
         Text(p.typeName ?: info?.fullName ?: p.typeCode ?: "Unknown type", style = MaterialTheme.typography.headlineSmall)
 
@@ -90,6 +93,29 @@ fun PlaneDetailScreen(onBack: () -> Unit, vm: PlaneDetailViewModel = hiltViewMod
         StatRow("Via Location Jump", p.jumpCode)
         StatRow("Altitude at catch", p.altitudeFt?.let { formatAltitude(it, metric) })
         StatRow("Distance at catch", formatDistance(p.distanceMiles, metric))
+        score?.let { sc ->
+            StatRow("Tier points", "${sc.base}")
+            StatRow("New type bonus", sc.newTypeBonus.takeIf { it > 0 }?.let { "+$it" })
+            StatRow("Milestone bonus", sc.milestoneBonus.takeIf { it > 0 }?.let { "+$it" })
+        }
+
+        // R6/R7: this type's history: every airframe you've caught and the next milestone.
+        if (sameType.isNotEmpty()) {
+            HorizontalDivider()
+            Text("Your ${info?.fullName ?: p.typeCode} collection", style = MaterialTheme.typography.titleMedium)
+            val next = com.planecatcher.core.progress.Scoring.nextMilestone(sameType.size)
+            Text(
+                "Caught ${sameType.size} ${if (sameType.size == 1) "time" else "times"}" +
+                    (next?.let { (n, bonus) -> ". ${n - sameType.size} more for the $n-catch bonus (+$bonus)." } ?: "."),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            sameType.forEach { other ->
+                StatRow(
+                    (other.registration ?: other.callsign ?: other.hex.uppercase()) + if (other.hex == p.hex) " (this one)" else "",
+                    formatDateTime(other.caughtAt),
+                )
+            }
+        }
     }
 }
 

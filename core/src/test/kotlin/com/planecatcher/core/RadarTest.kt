@@ -26,11 +26,11 @@ class RadarTest {
     @Test
     fun alerts_once_per_plane_and_respect_min_tier() {
         val planes = Radar.nearby(
-            listOf(at("common", 1.0, "B738"), at("rare", 2.0, "CRJ9"), at("caught", 3.0, "A388"), at("seen", 4.0, "A359")),
+            listOf(at("common", 1.0, "B738"), at("uncommon", 2.0, "CRJ9"), at("caught", 3.0, "A388"), at("seen", 4.0, "A359")),
             center, TierTable.categoryOnly,
         )
-        val alerts = AlertPolicy.planesToAlert(planes, Tier.RARE, caughtHexes = setOf("caught"), alreadyNotified = setOf("seen"))
-        assertEquals(listOf("rare"), alerts.map { it.hex })
+        val alerts = AlertPolicy.planesToAlert(planes, Tier.UNCOMMON, caughtHexes = setOf("caught"), alreadyNotified = setOf("seen"))
+        assertEquals(listOf("uncommon"), alerts.map { it.hex })
     }
 
     @Test

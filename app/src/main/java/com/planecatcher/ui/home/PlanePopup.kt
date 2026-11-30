@@ -28,6 +28,8 @@ import com.planecatcher.ui.common.TierBadge
 import com.planecatcher.ui.common.formatAltitude
 import com.planecatcher.ui.common.formatDistance
 import com.planecatcher.ui.common.formatDuration
+import com.planecatcher.ui.common.formatSpeed
+import com.planecatcher.core.rules.GameRules
 
 @Composable
 fun PlanePopup(
@@ -36,6 +38,8 @@ fun PlanePopup(
     useMetric: Boolean,
     onStartCatch: () -> Unit,
     onDismiss: () -> Unit,
+    /** R6: how many planes of this type are already in the collection. */
+    typeCount: Int = 0,
 ) {
     val a = popup.plane.aircraft
     val info = AircraftCatalog.lookup(a.typeCode)
@@ -69,8 +73,22 @@ fun PlanePopup(
                     "${formatDistance(popup.plane.distanceMiles, useMetric)} away · ${formatAltitude(a.altitudeFt, useMetric)}",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                // R7: live flight details.
                 Text(
-                    "Worth ${popup.plane.tier.points} ${if (popup.plane.tier.points == 1) "point" else "points"}",
+                    listOfNotNull(
+                        a.speedKt?.let { formatSpeed(it, useMetric) },
+                        a.headingDeg?.let { "heading ${it.toInt()}°" },
+                    ).joinToString(" · ").ifEmpty { "Speed and heading unknown" },
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                // R3/R4/R6: what this catch is worth and whether the type is new.
+                val pts = popup.plane.tier.points
+                Text(
+                    if (typeCount == 0 && a.typeCode != null) {
+                        "Worth $pts points + ${GameRules.NEW_TYPE_BONUS} new-type bonus"
+                    } else {
+                        "Worth $pts points · you have $typeCount of this type"
+                    },
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
 

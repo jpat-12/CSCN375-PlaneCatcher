@@ -189,6 +189,9 @@ fun CameraScreen(
                 onCatch = { selected?.let { onStartCatch(it.hex) } },
                 onJump = { showJumpSheet = true },
                 onEndJump = vm::endJump,
+                availablePoints = progress?.availablePoints,
+                typeCount = selected?.aircraft?.typeCode?.uppercase()?.let { progress?.typeCounts?.get(it) } ?: 0,
+                onRecharge = vm::rechargeJump,
             )
         }
     }
@@ -215,13 +218,16 @@ private fun IdentifiedPanel(
     onCatch: () -> Unit,
     onJump: () -> Unit,
     onEndJump: () -> Unit,
+    availablePoints: Int?,
+    typeCount: Int,
+    onRecharge: () -> Unit,
 ) {
     val ink = InkDark
     val muted = Color(0xFF5F6368)
     if (selected == null) {
         Text("No aircraft identified", style = MaterialTheme.typography.headlineSmall, color = ink)
         RadarStatus(state, inRange.size, textColor = muted)
-        JumpCard(state.jump, onOpen = onJump, onEnd = onEndJump, modifier = Modifier.fillMaxWidth())
+        JumpCard(state.jump, onOpen = onJump, onEnd = onEndJump, modifier = Modifier.fillMaxWidth(), availablePoints = availablePoints, onRecharge = onRecharge)
         return
     }
     val a = selected.aircraft
@@ -264,6 +270,9 @@ private fun IdentifiedPanel(
     DetailRow("Altitude", formatAltitude(a.altitudeFt, metric))
     DetailRow("Speed", formatSpeed(a.speedKt, metric))
     DetailRow("Direction", compass(selected.bearingDeg))
+    a.headingDeg?.let { DetailRow("Flying toward", compass(it)) }
+    // R6/R7: how many of this type you already have.
+    DetailRow("In your collection", if (typeCount == 0) "New type! +${com.planecatcher.core.rules.GameRules.NEW_TYPE_BONUS} bonus" else "$typeCount of this type")
     photo?.photographer?.let { Text("Photo © $it · planespotters.net", style = MaterialTheme.typography.labelSmall, color = muted) }
 
     val caught = selected.hex in state.caughtHexes
@@ -282,7 +291,7 @@ private fun IdentifiedPanel(
             },
         )
     }
-    JumpCard(state.jump, onOpen = onJump, onEnd = onEndJump, modifier = Modifier.fillMaxWidth())
+    JumpCard(state.jump, onOpen = onJump, onEnd = onEndJump, modifier = Modifier.fillMaxWidth(), availablePoints = availablePoints, onRecharge = onRecharge)
 }
 
 @Composable

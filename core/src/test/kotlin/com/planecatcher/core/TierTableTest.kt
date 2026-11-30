@@ -31,7 +31,7 @@ class TierTableTest {
     @Test
     fun unlisted_types_fall_back_to_catalog_category() {
         assertEquals(Tier.COMMON, table.classify("B738", false))
-        assertEquals(Tier.RARE, table.classify("CRJ9", false))
+        assertEquals(Tier.UNCOMMON, table.classify("CRJ9", false))
         assertEquals(Tier.RARE, table.classify("GLF6", false))
         assertEquals(Tier.EPIC, table.classify("A359", false))
         assertEquals(Tier.LEGENDARY, table.classify("A225", false))
@@ -53,6 +53,7 @@ class TierTableTest {
 
     @Test
     fun points_match_outline() {
-        assertEquals(listOf(1, 5, 20, 100), Tier.entries.map { it.points })
+        // R3: final-version point system.
+        assertEquals(listOf(10, 20, 50, 75, 100), Tier.entries.map { it.points })
     }
 }

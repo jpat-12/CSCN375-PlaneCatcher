@@ -17,12 +17,36 @@ android {
         applicationId = "com.planecatcher"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.0"
+        // R27: bumped for the final-version features (PR #1).
+        versionCode = 3
+        versionName = "1.1.0"
+    }
+
+    // R27: put the version in the APK file name, e.g. PlaneCatcher-1.1.0-debug.apk.
+    applicationVariants.all {
+        val variant = this
+        outputs.all {
+            (this as com.android.build.gradle.internal.api.BaseVariantOutputImpl).outputFileName =
+                "PlaneCatcher-${variant.versionName}-${variant.buildType.name}.apk"
+        }
+    }
+
+    // R41: one fixed key for every build, so updates install in place and keep the collection.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("signing/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("debug")
+        }
         release {
+            signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }

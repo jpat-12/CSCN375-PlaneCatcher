@@ -28,13 +28,13 @@ class ProgressTest {
     @Test
     fun levels_progress_and_titles() {
         assertEquals(1, Levels.infoFor(0).level)
-        assertEquals(1, Levels.infoFor(9).level)
-        assertEquals(2, Levels.infoFor(10).level)
-        // 10 + 20 = 30 points reaches level 3.
-        val l3 = Levels.infoFor(35)
+        assertEquals(1, Levels.infoFor(49).level)
+        assertEquals(2, Levels.infoFor(50).level)
+        // 50 + 100 = 150 points reaches level 3.
+        val l3 = Levels.infoFor(175)
         assertEquals(3, l3.level)
-        assertEquals(5, l3.xpIntoLevel)
-        assertEquals(30, l3.xpForNext)
+        assertEquals(25, l3.xpIntoLevel)
+        assertEquals(150, l3.xpForNext)
         assertEquals("Plane Watcher", l3.title)
     }
 
@@ -57,9 +57,10 @@ class ProgressTest {
     fun summary_adds_set_bonus_to_points() {
         val catches = listOf(catch("1", "B788", Tier.EPIC), catch("2", "B789", Tier.EPIC), catch("3", "B78X", Tier.EPIC))
         val s = Progress.summarize(catches, today, zone)
-        assertEquals(60, s.catchPoints)
-        assertEquals(40, s.setBonus)
-        assertEquals(s.catchPoints + s.setBonus + s.challengeBonus, s.totalPoints)
+        assertEquals(225, s.catchPoints)
+        assertEquals(75, s.newTypeBonus) // three new types, +25 each (R4)
+        assertEquals(200, s.setBonus)
+        assertEquals(s.catchPoints + s.newTypeBonus + s.milestoneBonus + s.setBonus + s.challengeBonus, s.totalPoints)
         assertEquals(3, s.typesCaught)
     }
 
@@ -108,6 +109,7 @@ class ProgressTest {
         val s = Progress.summarize(listOf(catch("1", "E75S", callsign = "SKW1"), catch("2", "E75L", callsign = "SKW2")), today, zone)
         val e175 = s.book.single { it.name == "Embraer E175" }
         assertTrue(e175.caught)
+        assertEquals(2, e175.count) // R6: both airframes count toward the model
         assertEquals(1, s.typesCaught)
         assertEquals("SkyWest Airlines", s.airlines.single().airline)
         assertEquals(2, s.airlines.single().count)

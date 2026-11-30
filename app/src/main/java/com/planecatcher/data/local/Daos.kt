@@ -18,6 +18,14 @@ interface CaughtPlaneDao {
     @Query("SELECT hex FROM caught_planes")
     fun observeHexes(): Flow<List<String>>
 
+    /** R6: how many planes of this type are in the collection. */
+    @Query("SELECT COUNT(*) FROM caught_planes WHERE UPPER(typeCode) = UPPER(:typeCode)")
+    suspend fun countOfType(typeCode: String): Int
+
+    /** R7: every caught airframe of one type, newest first. */
+    @Query("SELECT * FROM caught_planes WHERE UPPER(typeCode) = UPPER(:typeCode) ORDER BY caughtAt DESC")
+    fun observeType(typeCode: String): Flow<List<CaughtPlaneEntity>>
+
     @Query("SELECT EXISTS(SELECT 1 FROM caught_planes WHERE hex = :hex)")
     suspend fun isCaught(hex: String): Boolean
 

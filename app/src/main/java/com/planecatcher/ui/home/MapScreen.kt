@@ -67,6 +67,7 @@ fun MapScreen(
     vm: HomeViewModel = hiltViewModel(),
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val progress by vm.progress.collectAsStateWithLifecycle()
     var showJumpSheet by rememberJumpSheetState()
     RadarScreenEffects(vm, state, requestedHex, onRequestHandled)
     val inRange = state.radar.planes.filter { it.inRange }
@@ -128,7 +129,12 @@ fun MapScreen(
         item {
             Text("Explore elsewhere", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 4.dp))
         }
-        item { JumpCard(state.jump, onOpen = { showJumpSheet = true }, onEnd = vm::endJump, modifier = Modifier.fillMaxWidth()) }
+        item {
+            JumpCard(
+                state.jump, onOpen = { showJumpSheet = true }, onEnd = vm::endJump, modifier = Modifier.fillMaxWidth(),
+                availablePoints = progress?.availablePoints, onRecharge = vm::rechargeJump,
+            )
+        }
     }
 
     RadarOverlays(vm, state, showJumpSheet, { showJumpSheet = false }, onStartCatch)

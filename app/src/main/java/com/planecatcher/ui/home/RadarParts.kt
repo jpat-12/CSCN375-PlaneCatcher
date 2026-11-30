@@ -37,6 +37,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.planecatcher.core.rules.GameRules
 import com.planecatcher.core.rules.JumpDestinations
 import com.planecatcher.core.rules.JumpStatus
 import com.planecatcher.ui.common.formatDuration
@@ -91,8 +93,10 @@ fun RadarOverlays(
     onJumpSheetClosed: () -> Unit,
     onStartCatch: (String) -> Unit,
 ) {
+    val progress by vm.progress.collectAsStateWithLifecycle()
     state.popup?.let { popup ->
         PlanePopup(
+            typeCount = popup.plane.aircraft.typeCode?.uppercase()?.let { progress?.typeCounts?.get(it) } ?: 0,
             popup = popup,
             nowMs = state.nowMs,
             useMetric = state.settings.useMetric,
@@ -115,8 +119,19 @@ fun RadarOverlays(
     }
 }
 
+/**
+ * Location Jump status with a live timer. R2: a cooldown says which one is running
+ * (3 h after a wrong answer, 24 h otherwise) and why. R8: [onRecharge] skips it for points.
+ */
 @Composable
-fun JumpCard(status: JumpStatus, onOpen: () -> Unit, onEnd: () -> Unit, modifier: Modifier = Modifier) {
+fun JumpCard(
+    status: JumpStatus,
+    onOpen: () -> Unit,
+    onEnd: () -> Unit,
+    modifier: Modifier = Modifier,
+    availablePoints: Int? = null,
+    onRecharge: (() -> Unit)? = null,
+) {
     val active = status is JumpStatus.Active
     Card(
         modifier = modifier,
@@ -134,11 +149,30 @@ fun JumpCard(status: JumpStatus, onOpen: () -> Unit, onEnd: () -> Unit, modifier
                             if (status.target.code == JumpDestinations.CUSTOM_CODE) "Jumped to your map pin" else "Jumped to ${status.target.code}",
                             style = MaterialTheme.typography.titleMedium,
                         )
-                        Text("Ends in ${formatDuration(status.remainingMs)} or on your next catch")
+                        Text("Ends in ${formatDuration(status.remainingMs)}, or on your next answer")
+                        Text(
+                            "Right answer: jump ends, next in 24 h. Wrong answer: jump ends, next in 3 h.",
+                            style = MaterialTheme.typography.labelMedium,
+                        )
                     }
                     is JumpStatus.Cooldown -> {
-                        Text("Location Jump", style = MaterialTheme.typography.titleMedium)
-                        Text("Available in ${formatDuration(status.remainingMs)}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Next jump in ${formatDuration(status.remainingMs)}", style = MaterialTheme.typography.titleMedium)
+                        val hours = status.totalMs / GameRules.HOUR_MS
+                        Text(
+                            status.reason?.let { "${it.explanation}, so this is the $hours-hour cooldown." }
+                                ?: "$hours-hour cooldown after your last jump.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (onRecharge != null && availablePoints != null) {
+                            val cost = GameRules.JUMP_RECHARGE_COST
+                            OutlinedButton(
+                                onClick = onRecharge,
+                                enabled = availablePoints >= cost,
+                                modifier = Modifier.padding(top = 6.dp),
+                            ) {
+                                Text(if (availablePoints >= cost) "Recharge now · $cost pts" else "Recharge: $cost pts (you have $availablePoints)")
+                            }
+                        }
                     }
                     JumpStatus.Ready -> {
                         Text("Location Jump ready", style = MaterialTheme.typography.titleMedium)
@@ -181,7 +215,10 @@ fun RadarStatus(state: HomeUiState, inRangeCount: Int, textColor: Color = Materi
             val ago = ((state.nowMs - radar.lastUpdatedMs) / 1000).coerceAtLeast(0)
             Text(
                 when (inRangeCount) {
-                    0 -> "No aircraft within 10 miles right now · updated ${ago}s ago"
+                    // R14: say plainly that the user has to wait for a plane to fly into range.
+                    0 -> "No aircraft within 10 miles right now. Keep the app open: you'll get a ping as soon " +
+                        "as a plane flies into range (usually within a few minutes near a city). Or try a Location Jump. " +
+                        "Updated ${ago}s ago."
                     1 -> "1 aircraft in range · updated ${ago}s ago"
                     else -> "$inRangeCount aircraft in range · updated ${ago}s ago"
                 },

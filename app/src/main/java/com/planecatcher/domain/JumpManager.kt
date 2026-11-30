@@ -1,5 +1,6 @@
 package com.planecatcher.domain
 
+import com.planecatcher.core.rules.GameRules
 import com.planecatcher.core.rules.JumpStatus
 import com.planecatcher.core.rules.JumpTarget
 import com.planecatcher.core.rules.LocationJump
@@ -14,12 +15,16 @@ import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Location Jump: once per 24 h, up to 3 h, ends on the first catch. Not a VPN. */
+/**
+ * Location Jump: up to 3 h, ends on the first catch (24 h cooldown) or a wrong answer
+ * (R1: 3 h cooldown). R8: a cooldown can be skipped with points. Not a VPN.
+ */
 @Singleton
 class JumpManager @Inject constructor(
     private val prefs: UserPrefs,
     private val clock: TrustedClock,
     private val tracker: RadarTracker,
+    private val progress: ProgressRepository,
 ) {
     private val mutex = Mutex()
 
@@ -39,6 +44,32 @@ class JumpManager @Inject constructor(
     suspend fun endEarly() = mutex.withLock {
         prefs.setJumpState(LocationJump.end(prefs.jumpState.first(), clock.now()))
         tracker.refreshNow()
+    }
+
+    /** R1: called after a wrong answer made with the jump. Returns true if a jump was ended. */
+    suspend fun onWrongAnswer(): Boolean = mutex.withLock {
+        val before = prefs.jumpState.first()
+        val after = LocationJump.onWrongAnswer(before, clock.now())
+        if (after != before) {
+            prefs.setJumpState(after)
+            tracker.refreshNow()
+        }
+        after != before && after.endReason == com.planecatcher.core.rules.JumpEndReason.WRONG_ANSWER
+    }
+
+    /** R8: spends [GameRules.JUMP_RECHARGE_COST] points to end the cooldown now. */
+    suspend fun recharge(): Result<Unit> = mutex.withLock {
+        val available = progress.current().availablePoints
+        if (available < GameRules.JUMP_RECHARGE_COST) {
+            return@withLock Result.failure(
+                IllegalStateException("You need ${GameRules.JUMP_RECHARGE_COST} points; you have $available"),
+            )
+        }
+        LocationJump.recharge(prefs.jumpState.first(), clock.now()).map {
+            prefs.addPointsSpent(GameRules.JUMP_RECHARGE_COST)
+            prefs.setJumpState(it)
+            Unit
+        }
     }
 
     /** Called after a successful catch; ends an active jump and starts the cooldown. */

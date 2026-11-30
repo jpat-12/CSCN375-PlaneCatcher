@@ -85,6 +85,14 @@ fun QuizScreen(
                         "and you'll get a new question next time. Other planes are still fair game.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (s.jumpEnded) {
+                    // R1/R2: say which cooldown started.
+                    Text(
+                        "Your Location Jump has ended because of the wrong answer. " +
+                            "The next one unlocks in 3 hours (not 24, since you didn't catch anything).",
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
                 Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text("Back to radar") }
             }
         }
@@ -104,7 +112,9 @@ private fun Asking(s: QuizUiState.Asking, onAnswer: (Int) -> Unit) {
     }
     TierBadge(s.plane.tier)
     Text(
-        "Answer correctly to catch ${a.callsign ?: a.registration ?: "this plane"}",
+        "Answer correctly to catch ${a.callsign ?: a.registration ?: "this plane"}. " +
+            // R15: the plane was snapshotted when the quiz opened, so leaving range doesn't matter.
+            "Take your time: you can finish even if it flies out of range.",
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Text(s.question.prompt, style = MaterialTheme.typography.headlineSmall)
@@ -154,11 +164,12 @@ private fun Caught(s: QuizUiState.Caught, onDone: () -> Unit, onView: () -> Unit
             p.typeName ?: AircraftCatalog.lookup(p.typeCode)?.fullName ?: p.typeCode ?: "Unknown type",
             style = MaterialTheme.typography.titleLarge,
         )
-        Text("+${p.points} ${if (p.points == 1) "point" else "points"}", style = MaterialTheme.typography.titleMedium)
+        Text("+${s.score.total} points", style = MaterialTheme.typography.titleMedium)
+        ScoreBreakdown(s.score)
         s.rewards?.let { RewardsCard(it) }
         if (p.jumpCode != null) {
             Text(
-                "Your Location Jump has ended. The next one unlocks in 24 hours.",
+                "Your Location Jump has ended with this catch. The next one unlocks in 24 hours.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
@@ -166,6 +177,28 @@ private fun Caught(s: QuizUiState.Caught, onDone: () -> Unit, onView: () -> Unit
         PlanePhoto(p.photoUrl, p.tier, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
         Button(onClick = onView, modifier = Modifier.fillMaxWidth()) { Text("View in collection") }
         OutlinedButton(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text("Back to radar") }
+    }
+}
+
+/** R3-R6: where the points came from, and how many of this type you now have. */
+@Composable
+private fun ScoreBreakdown(score: com.planecatcher.core.progress.CatchScore) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        val muted = MaterialTheme.colorScheme.onSurfaceVariant
+        Text("${score.base} for the tier", color = muted)
+        if (score.newTypeBonus > 0) Text("+${score.newTypeBonus} new type bonus!", color = MaterialTheme.colorScheme.primary)
+        if (score.milestoneBonus > 0) {
+            Text("+${score.milestoneBonus} for your ${score.typeCount}th of this type!", color = MaterialTheme.colorScheme.primary)
+        }
+        if (score.typeCount > 1) {
+            val next = com.planecatcher.core.progress.Scoring.nextMilestone(score.typeCount)
+            Text(
+                "You've caught ${score.typeCount} of this type" +
+                    (next?.let { (n, pts) -> ". Catch $n for +$pts." } ?: "."),
+                color = muted,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 

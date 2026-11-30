@@ -136,6 +136,7 @@ val Tier.color: Color
     @Composable get() = if (LocalSunlight.current) {
         when (this) {
             Tier.COMMON -> Color(0xFF546E7A)
+            Tier.UNCOMMON -> Color(0xFF2E7D32)
             Tier.RARE -> Color(0xFF0277BD)
             Tier.EPIC -> Color(0xFF7B1FA2)
             Tier.LEGENDARY -> Color(0xFFC77800)
@@ -143,6 +144,7 @@ val Tier.color: Color
     } else {
         when (this) {
             Tier.COMMON -> Color(0xFFE0E0E0)
+            Tier.UNCOMMON -> Color(0xFF81C784)
             Tier.RARE -> Color(0xFF4FC3F7)
             Tier.EPIC -> Color(0xFFD59CFF)
             Tier.LEGENDARY -> Color(0xFFFFD54F)
