@@ -48,7 +48,7 @@ From the command line:
 
 ```bash
 ./gradlew :core:test          # game-logic unit tests
-./gradlew :app:assembleDebug  # builds app/build/outputs/apk/debug/app-debug.apk
+./gradlew :app:assembleDebug  # builds app/build/outputs/apk/debug/PlaneCatcher-<version>-debug.apk
 ```
 
 On an emulator, set a location near an airport (Extended controls → Location) so planes appear. Location-spoofing apps are detected and block catching; if that happens on your test device, use a Location Jump instead.

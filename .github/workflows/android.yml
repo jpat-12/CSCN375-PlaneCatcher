@@ -24,9 +24,13 @@ jobs:
       - name: Build debug APK
         run: ./gradlew :app:assembleDebug
 
+      # R27: name the download after the app version.
+      - name: Read app version
+        run: echo "APP_VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)" >> "$GITHUB_ENV"
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: PlaneCatcher-debug-apk
+          name: PlaneCatcher-${{ env.APP_VERSION }}-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error

@@ -17,8 +17,18 @@ android {
         applicationId = "com.planecatcher"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.0"
+        // R27: bumped for the final-version features (PR #1).
+        versionCode = 3
+        versionName = "1.1.0"
+    }
+
+    // R27: put the version in the APK file name, e.g. PlaneCatcher-1.1.0-debug.apk.
+    applicationVariants.all {
+        val variant = this
+        outputs.all {
+            (this as com.android.build.gradle.internal.api.BaseVariantOutputImpl).outputFileName =
+                "PlaneCatcher-${variant.versionName}-${variant.buildType.name}.apk"
+        }
     }
 
     buildTypes {
