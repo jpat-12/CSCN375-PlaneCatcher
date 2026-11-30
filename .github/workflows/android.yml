@@ -31,6 +31,11 @@ jobs:
           echo "APK: $APK"
           AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | tail -1)
           "$AAPT" dump badging "$APK" | grep -o "versionName='[^']*'"
+          # R41: every build must be signed with the shared key in app/signing.
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | tail -1)
+          "$APKSIGNER" verify --print-certs "$APK" | grep -i "SHA-256 digest"
+          "$APKSIGNER" verify --print-certs "$APK" | grep -qi "a0a344d73aa6b2e08d9e30aef3fdcb2fc6fb4c2112a2c6e41412dbce614b193c" \
+            || { echo "APK is not signed with app/signing/debug.keystore"; exit 1; }
           for s in "Available to spend" "new type bonus" "Recharge now" "Caught ×"; do
             n=$(unzip -p "$APK" 'classes*.dex' | grep -a -c "$s" || true)
             echo "\"$s\": $n"
