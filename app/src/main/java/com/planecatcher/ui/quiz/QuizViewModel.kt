@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.planecatcher.core.geo.Geo
+import com.planecatcher.core.rules.GameRules
 import com.planecatcher.core.quiz.QuizGenerator
 import com.planecatcher.core.quiz.QuizQuestion
 import com.planecatcher.core.radar.NearbyPlane
@@ -110,7 +111,12 @@ class QuizViewModel @Inject constructor(
                 tier = tiers.table.classify(a.typeCode, a.isMilitary),
             )
         }
-        if (plane == null) {
+        // R37: a plane must be in range of where the radar is *now*. A pop-up left over from an
+        // ended Location Jump points at a plane near the old jump spot, so it can't be caught.
+        val center = radar.center
+        if (plane == null ||
+            (center != null && Geo.distanceMiles(center, plane.aircraft.position) > GameRules.CATCH_RANGE_MILES + RANGE_SLACK_MILES)
+        ) {
             _state.value = QuizUiState.NotFound
             return
         }
@@ -166,7 +172,9 @@ class QuizViewModel @Inject constructor(
             }
         }
     }
-}
 
-/** R44: how long the tapped answer shows green or red before moving on. */
-private const val REVEAL_MS = 900L
+    private companion object {
+        /** Planes move ~0.15 mi/s; allow a little drift between the last poll and opening the quiz. */
+        const val RANGE_SLACK_MILES = 2.0
+    }
+}

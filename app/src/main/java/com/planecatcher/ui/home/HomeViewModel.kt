@@ -119,6 +119,15 @@ class HomeViewModel @Inject constructor(
                         return@collect
                     }
                 }
+                // R37: close a pop-up for a plane far from where the radar is now (e.g. a jump ended).
+                val c = radar.center
+                selection.value?.let { sel ->
+                    if (c != null && com.planecatcher.core.geo.Geo.distanceMiles(c, sel.plane.aircraft.position) >
+                        GameRules.CATCH_RANGE_MILES + 2.0
+                    ) {
+                        selection.value = null
+                    }
+                }
                 // Drop the banner once its plane is caught, locked or out of range; keep it live otherwise.
                 _spotted.value?.let { cur ->
                     val live = radar.planes.firstOrNull { it.hex == cur.hex && it.inRange }

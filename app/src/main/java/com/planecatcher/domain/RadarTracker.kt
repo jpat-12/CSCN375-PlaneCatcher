@@ -1,6 +1,7 @@
 package com.planecatcher.domain
 
 import android.os.SystemClock
+import com.planecatcher.core.geo.Geo
 import com.planecatcher.core.model.GeoPoint
 import com.planecatcher.core.radar.NearbyPlane
 import com.planecatcher.core.radar.PollSchedule
@@ -122,6 +123,16 @@ class RadarTracker @Inject constructor(
                     )
                 }
             } else {
+                // R37: when the radar moves (a jump starts or ends), drop the old area's planes
+                // at once, so nothing from the previous area can pop up or be caught.
+                val previous = _state.value
+                if (previous.jumpTarget?.code != activeJump?.code ||
+                    (previous.center != null && Geo.distanceMiles(previous.center, center) > GameRules.CATCH_RANGE_MILES)
+                ) {
+                    _state.update {
+                        it.copy(center = center, jumpTarget = activeJump, planes = emptyList(), lastUpdatedMs = null)
+                    }
+                }
                 // Respect the ~1 request/second limit even when refreshNow() is spammed.
                 val sinceLast = SystemClock.elapsedRealtime() - lastRequestElapsed
                 if (sinceLast < MIN_GAP_MS) delay(MIN_GAP_MS - sinceLast)
