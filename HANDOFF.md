@@ -51,6 +51,10 @@ Hilt wires it together in `di/AppModule.kt`. App paths are under `app/src/main/j
   `androiddebugkey`), so updates install in place and keep the collection. CI fails on any other signer.
   Not for a Play Store release. A phone with a pre-R41 build needs one uninstall, which wipes its catches.
 - **Versions:** bump `versionCode` and `versionName` in `app/build.gradle.kts`; the APK and CI download carry it.
+- **One-step install (R49):** with the phone on Wireless debugging (or USB), run
+  `powershell -File tools\install-latest.ps1` on the laptop. It finds the phone, downloads the newest passing
+  push build with `gh`, installs it in place and opens the app. Add `-Branch <branch>` to pick a branch; it refuses
+  to downgrade and says so.
 - **ADB over Wi-Fi** (Android 11+, same network):
   1. Developer options (tap Build number 7 times), then Wireless debugging on.
   2. Pair device with pairing code, then `adb pair <ip>:<pairing-port>` and the 6-digit code.
