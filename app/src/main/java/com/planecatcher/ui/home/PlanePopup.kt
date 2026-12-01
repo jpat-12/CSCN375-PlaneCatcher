@@ -79,6 +79,14 @@ fun PlanePopup(
                     "${formatDistance(popup.plane.distanceMiles, useMetric)} away · ${formatAltitude(a.altitudeFt, useMetric)}",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                // R17: route, e.g. "ATL Atlanta → MCO Orlando".
+                popup.route?.let { route ->
+                    Text(
+                        if (route.confirmed) route.label else "${route.label} (unconfirmed)",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
                 // R7: live flight details.
                 Text(
                     listOfNotNull(

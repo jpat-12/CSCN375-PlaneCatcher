@@ -138,6 +138,14 @@ private fun Asking(s: QuizUiState.Asking, onAnswer: (Int) -> Unit) {
         AircraftCatalog.lookup(a.typeCode)?.fullName ?: a.typeCode ?: "Unknown aircraft",
         style = MaterialTheme.typography.headlineMedium,
     )
+    // R17: route, e.g. "ATL Atlanta → MCO Orlando".
+    s.route?.let { route ->
+        Text(
+            if (route.confirmed) route.label else "${route.label} (unconfirmed)",
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary,
+        )
+    }
     Text(
         "Answer correctly to catch ${a.callsign ?: a.registration ?: "this plane"}. " +
             // R15: the plane was snapshotted when the quiz opened, so leaving range doesn't matter.

@@ -8,7 +8,9 @@ import com.planecatcher.core.rules.GameRules
 import com.planecatcher.core.quiz.QuizGenerator
 import com.planecatcher.core.quiz.QuizQuestion
 import com.planecatcher.core.radar.NearbyPlane
+import com.planecatcher.data.FlightRoute
 import com.planecatcher.data.PhotoRepository
+import com.planecatcher.data.RouteRepository
 import com.planecatcher.data.PlanePhoto
 import com.planecatcher.data.TierProvider
 import com.planecatcher.data.local.CaughtPlaneDao
@@ -47,6 +49,8 @@ sealed interface QuizUiState {
         val submitting: Boolean = false,
         /** R44: the answer just tapped, shown green or red for a moment before the result. */
         val chosen: Int? = null,
+        /** R17: where the flight is coming from and going to, when known. */
+        val route: FlightRoute? = null,
     ) : QuizUiState
     data class Caught(
         val plane: CaughtPlaneEntity,
@@ -75,6 +79,7 @@ class QuizViewModel @Inject constructor(
     private val generator: QuizGenerator,
     private val tiers: TierProvider,
     private val photos: PhotoRepository,
+    private val routes: RouteRepository,
     private val clock: TrustedClock,
     private val progress: ProgressRepository,
     private val feedback: Feedback,
@@ -127,7 +132,15 @@ class QuizViewModel @Inject constructor(
         }
         // A retry after a wrong answer gets a different question.
         val question = generator.generate(plane.aircraft, avoidKind = lock?.failedKind)
-        _state.value = QuizUiState.Asking(plane, question, photos.cached(hex))
+        val cachedRoute = routes.cached(plane.aircraft.callsign)
+        _state.value = QuizUiState.Asking(plane, question, photos.cached(hex), route = cachedRoute)
+        // R17: fetch the route in parallel with the photo.
+        if (cachedRoute == null) {
+            viewModelScope.launch {
+                val route = routes.routeFor(plane.aircraft) ?: return@launch
+                (_state.value as? QuizUiState.Asking)?.let { _state.value = it.copy(route = route) }
+            }
+        }
         if (photos.cached(hex) == null) {
             val photo = photos.photoFor(hex)
             (_state.value as? QuizUiState.Asking)?.let { _state.value = it.copy(photo = photo) }
