@@ -185,8 +185,12 @@ private fun PlaneMap(
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
             map.onPause()
-            map.onDetach()
         }
+    }
+    // R50: detach only when the map leaves the screen. Detaching when the lifecycle owner changed
+    // (e.g. tapping Map right after a catch) left a dead MapView that crashed the next update.
+    DisposableEffect(map) {
+        onDispose { map.onDetach() }
     }
     val holder = remember { MapState() }
 
