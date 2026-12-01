@@ -202,13 +202,20 @@ fun CameraScreen(
                 )
             }
         } else {
-            RadarView(
-                planes = state.radar.planes,
-                caughtHexes = state.caughtHexes,
-                isJump = state.radar.jumpTarget != null,
-                onPlaneTap = tapPlane,
-                modifier = Modifier.fillMaxWidth(0.92f).align(Alignment.CenterHorizontally),
-            )
+            // R47: street map behind the radar, scaled so the outer ring is the 10-mile range.
+            Box(
+                Modifier.fillMaxWidth(0.92f).aspectRatio(1f).align(Alignment.CenterHorizontally),
+                contentAlignment = Alignment.Center,
+            ) {
+                RadarMapBackdrop(state.radar.center, Modifier.fillMaxSize())
+                RadarView(
+                    planes = state.radar.planes,
+                    caughtHexes = state.caughtHexes,
+                    isJump = state.radar.jumpTarget != null,
+                    onPlaneTap = tapPlane,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
             BlipCard(spacing = 4.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
