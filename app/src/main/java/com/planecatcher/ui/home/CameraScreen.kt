@@ -243,7 +243,7 @@ fun CameraScreen(
 
         JumpCard(
             state.jump, onOpen = { showJumpSheet = true }, onEnd = vm::endJump, modifier = Modifier.fillMaxWidth(),
-            availablePoints = progress?.availablePoints, onRecharge = vm::rechargeJump,
+            availablePoints = progress?.availablePoints, onRecharge = vm::rechargeJump, shop = rememberJumpShop(vm),
         )
     }
 

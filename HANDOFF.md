@@ -70,6 +70,13 @@ Edit `app/src/main/assets/tiers.json` on the default branch and **raise its `ver
 (at most every 12 hours, on app start) from raw.githubusercontent.com and use it if the version is higher than
 what they have. The same file ships in the next APK.
 
+## Jump passes on Google Play (R9)
+
+`data/BillingRepository.kt` sells a consumable product `jump_pass_3` (3 passes; a pass skips a jump cooldown).
+To turn it on: create a Play Console developer account, upload a release-signed build (the shared debug key
+can't be used on Play), create the in-app product `jump_pass_3` with a price, and install from a Play testing
+track. Until then the jump card says the store isn't available.
+
 ## Tracker and R-numbers
 
 All work lives on the [Plane Catcher Tracker](https://claude.ai/artifact/5Le126LpdS2ueZfXCT9dUU). Reuse it, never make a second.

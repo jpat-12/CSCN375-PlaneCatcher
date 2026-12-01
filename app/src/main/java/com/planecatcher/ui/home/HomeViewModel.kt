@@ -64,6 +64,7 @@ class HomeViewModel @Inject constructor(
     private val jumpManager: JumpManager,
     private val photos: PhotoRepository,
     private val routes: RouteRepository,
+    private val billing: com.planecatcher.data.BillingRepository,
     private val clock: TrustedClock,
     private val feedback: Feedback,
     private val popupMemory: PopupMemory,
@@ -72,6 +73,8 @@ class HomeViewModel @Inject constructor(
     lockDao: QuizLockDao,
     prefs: UserPrefs,
 ) : ViewModel() {
+    private val prefsForPasses = prefs
+
 
     private data class PopupSelection(
         val plane: NearbyPlane,
@@ -205,6 +208,22 @@ class HomeViewModel @Inject constructor(
 
     fun activateJump(target: JumpTarget) {
         viewModelScope.launch { jumpManager.activate(target) }
+    }
+
+    /** R9: jump passes bought in the store. */
+    val jumpPasses: StateFlow<Int> = prefsForPasses.jumpPasses
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+    val store: StateFlow<com.planecatcher.data.StoreState> = billing.state
+    val storeMessage: StateFlow<String?> = billing.message
+
+    fun connectStore() = billing.connect()
+    fun buyPasses(activity: android.app.Activity) = billing.buy(activity)
+    fun clearStoreMessage() = billing.clearMessage()
+
+    fun useJumpPass() {
+        viewModelScope.launch {
+            if (jumpManager.usePass().isSuccess) feedback.play(Sfx.REWARD)
+        }
     }
 
     /** R8: spend points to skip the jump cooldown. */

@@ -159,6 +159,8 @@ fun JumpCard(
     modifier: Modifier = Modifier,
     availablePoints: Int? = null,
     onRecharge: (() -> Unit)? = null,
+    /** R9: jump passes and the store. */
+    shop: JumpShop? = null,
 ) {
     val active = status is JumpStatus.Active
     Card(
@@ -223,6 +225,7 @@ fun JumpCard(
                                 Text(if (availablePoints >= cost) "Recharge now · $cost pts" else "Recharge: $cost pts (you have $availablePoints)")
                             }
                         }
+                        shop?.let { JumpShopButtons(it) }
                     }
                     JumpStatus.Ready -> {
                         Text("Location Jump ready", style = MaterialTheme.typography.titleMedium)
@@ -494,4 +497,54 @@ fun PlayerHud(p: com.planecatcher.core.progress.ProgressSummary, modifier: Modif
             }
         }
     }
+}
+
+/** R9: what the jump card needs to offer jump passes. */
+class JumpShop(
+    val passes: Int,
+    val store: com.planecatcher.data.StoreState,
+    val message: String?,
+    val onUsePass: () -> Unit,
+    val onBuy: () -> Unit,
+)
+
+/** R9: builds the [JumpShop] for a screen from the home view model, connecting to the store on first use. */
+@Composable
+fun rememberJumpShop(vm: HomeViewModel): JumpShop {
+    val passes by vm.jumpPasses.collectAsStateWithLifecycle()
+    val store by vm.store.collectAsStateWithLifecycle()
+    val message by vm.storeMessage.collectAsStateWithLifecycle()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(Unit) { vm.connectStore() }
+    return JumpShop(passes, store, message, vm::useJumpPass) {
+        context.findActivity()?.let(vm::buyPasses)
+    }
+}
+
+private tailrec fun android.content.Context.findActivity(): android.app.Activity? = when (this) {
+    is android.app.Activity -> this
+    is android.content.ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+@Composable
+private fun JumpShopButtons(shop: JumpShop) {
+    if (shop.passes > 0) {
+        androidx.compose.material3.Button(onClick = shop.onUsePass, modifier = Modifier.padding(top = 6.dp)) {
+            Text("Use a jump pass (${shop.passes} left)")
+        }
+    }
+    when (val s = shop.store) {
+        is com.planecatcher.data.StoreState.Ready -> androidx.compose.material3.TextButton(onClick = shop.onBuy) {
+            Text("Buy ${s.passes} jump passes · ${s.price}")
+        }
+        is com.planecatcher.data.StoreState.Unavailable -> Text(
+            s.reason,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        com.planecatcher.data.StoreState.Connecting -> Unit
+    }
+    shop.message?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
 }
