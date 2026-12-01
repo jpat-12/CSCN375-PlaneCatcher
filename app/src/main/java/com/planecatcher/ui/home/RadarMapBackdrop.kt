@@ -30,7 +30,7 @@ import java.io.File
 import kotlin.math.cos
 
 /**
- * R47: a dark street map behind the radar, scaled so the radar's outer ring is the
+ * R48: a dark street map behind the radar, scaled so the radar's outer ring is the
  * 10-mile catch range around [center]. It doesn't take touches, so taps still reach the blips.
  * Without a connection it stays dark and the radar works as before.
  */

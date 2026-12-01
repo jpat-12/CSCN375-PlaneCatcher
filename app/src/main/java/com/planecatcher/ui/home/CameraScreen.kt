@@ -202,7 +202,7 @@ fun CameraScreen(
                 )
             }
         } else {
-            // R47: street map behind the radar, scaled so the outer ring is the 10-mile range.
+            // R48: street map behind the radar, scaled so the outer ring is the 10-mile range.
             Box(
                 Modifier.fillMaxWidth(0.92f).aspectRatio(1f).align(Alignment.CenterHorizontally),
                 contentAlignment = Alignment.Center,
