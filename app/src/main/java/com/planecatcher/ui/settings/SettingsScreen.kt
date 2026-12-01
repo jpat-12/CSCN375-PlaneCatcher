@@ -92,6 +92,24 @@ fun SettingsScreen(onReplayTutorial: () -> Unit, vm: SettingsViewModel = hiltVie
         ToggleRow("Keep screen on", "Stop the screen sleeping while the radar is open", s.keepScreenOn, vm::setKeepScreenOn)
         ToggleRow("Metric units", "Kilometres and metres instead of miles and feet", s.useMetric, vm::setMetric)
 
+        // R20: back up and restore the collection as a file (Drive, Downloads, email...).
+        Section("Backup")
+        val backupMessage by vm.backupMessage.collectAsStateWithLifecycle()
+        val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { u ->
+            u?.let(vm::exportTo)
+        }
+        val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u ->
+            u?.let(vm::importFrom)
+        }
+        Text(
+            "Save your Hangar to a file you can keep in Drive or move to a new phone. Restoring adds the catches " +
+                "from a file and keeps the ones you already have.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Link("Back up collection to a file") { exportLauncher.launch(vm.backupFileName()) }
+        Link("Restore from a backup file") { importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
+        backupMessage?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+
         Section("Help")
         Link("Replay the practice catch", onReplayTutorial)
 
@@ -114,7 +132,7 @@ fun SettingsScreen(onReplayTutorial: () -> Unit, vm: SettingsViewModel = hiltVie
         Text(
             "Your location is used on this phone to find planes near you. It is sent to adsb.fi (or adsb.lol) only as " +
                 "coordinates in plane-data requests, rounded to about 10 metres. Your collection is stored only on this " +
-                "device and works offline. There are no accounts or ads.",
+                "device (and in backup files you choose to save) and works offline. There are no ads.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text("Version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall)
