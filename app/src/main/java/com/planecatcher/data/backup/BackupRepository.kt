@@ -60,22 +60,32 @@ class BackupRepository @Inject constructor(
 ) {
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true; encodeDefaults = true }
 
-    suspend fun export(uri: Uri): Int = withContext(Dispatchers.IO) {
+    /** The whole collection as backup JSON, and how many catches it holds. Also used for cloud backup (R12.1). */
+    suspend fun exportJson(): Pair<String, Int> {
         val catches = caughtDao.observeAll().first()
         val file = BackupFile(
             exportedAt = clock.now(),
             pointsSpent = prefs.pointsSpent.first(),
             catches = catches.map { it.toBackup() },
         )
+        return json.encodeToString(file) to catches.size
+    }
+
+    suspend fun export(uri: Uri): Int = withContext(Dispatchers.IO) {
+        val (text, n) = exportJson()
         val out = context.contentResolver.openOutputStream(uri, "wt") ?: error("Couldn't open the file for writing")
-        out.use { it.write(json.encodeToString(file).toByteArray()) }
-        catches.size
+        out.use { it.write(text.toByteArray()) }
+        n
     }
 
     /** Adds catches that aren't already in the collection; the points-spent total becomes the larger of the two. */
     suspend fun import(uri: Uri): ImportResult = withContext(Dispatchers.IO) {
         val text = context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() }
             ?: error("Couldn't open the file")
+        importJson(text)
+    }
+
+    suspend fun importJson(text: String): ImportResult {
         val file = try {
             json.decodeFromString<BackupFile>(text)
         } catch (e: Exception) {
@@ -89,7 +99,7 @@ class BackupRepository @Inject constructor(
         }
         val spent = prefs.pointsSpent.first()
         if (file.pointsSpent > spent) prefs.addPointsSpent(file.pointsSpent - spent)
-        ImportResult(added, skipped)
+        return ImportResult(added, skipped)
     }
 
     fun suggestedName(): String = "blip-backup-${java.time.LocalDate.now()}.json"

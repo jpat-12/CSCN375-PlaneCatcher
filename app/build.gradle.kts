@@ -9,6 +9,12 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
+// R12: Firebase (accounts, friends, leaderboards) switches on when app/google-services.json is present.
+// Without it the app builds and runs as before, and the Friends tab explains the setup.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 android {
     namespace = "com.planecatcher"
     compileSdk = 35
@@ -117,6 +123,11 @@ dependencies {
 
     implementation(libs.coil.compose)
     implementation(libs.billing.ktx) // R9
+    // R12
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.auth)
+    implementation(libs.firebase.firestore)
+    implementation(libs.kotlinx.coroutines.play.services)
     implementation(libs.osmdroid)
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)

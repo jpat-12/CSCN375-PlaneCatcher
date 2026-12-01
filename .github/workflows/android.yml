@@ -21,6 +21,16 @@ jobs:
       - name: Unit tests
         run: ./gradlew :core:test
 
+      # R12: Firebase config from the GOOGLE_SERVICES_JSON secret, unless the file is committed.
+      - name: Add Firebase config
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ ! -f app/google-services.json ] && [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            echo "$GOOGLE_SERVICES_JSON" > app/google-services.json
+          fi
+          [ -f app/google-services.json ] && echo "Firebase: on" || echo "Firebase: off (no config)"
+
       - name: Build debug APK
         run: ./gradlew :app:assembleDebug
 

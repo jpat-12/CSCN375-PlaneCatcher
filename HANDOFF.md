@@ -77,6 +77,16 @@ To turn it on: create a Play Console developer account, upload a release-signed 
 can't be used on Play), create the in-app product `jump_pass_3` with a price, and install from a Play testing
 track. Until then the jump card says the store isn't available.
 
+## Friends, leaderboard and cloud backup (R12, Firebase)
+
+Code: `data/social/SocialRepository.kt`, `ui/social/SocialScreen.kt` (Me > Friends). It switches on when
+`app/google-services.json` exists (committed, or from the `GOOGLE_SERVICES_JSON` Actions secret). Setup:
+1. console.firebase.google.com: new project, add an Android app with package `com.planecatcher`, download
+   `google-services.json`.
+2. Authentication > Sign-in method: enable Email/Password.
+3. Firestore Database: create it, then paste `firestore.rules` into the Rules tab and publish.
+4. Put the file in `app/` (or in the secret) and rebuild. Without it the Friends tab says it isn't set up.
+
 ## Tracker and R-numbers
 
 All work lives on the [Plane Catcher Tracker](https://claude.ai/artifact/5Le126LpdS2ueZfXCT9dUU). Reuse it, never make a second.
