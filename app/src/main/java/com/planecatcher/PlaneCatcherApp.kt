@@ -10,10 +10,12 @@ import javax.inject.Inject
 class PlaneCatcherApp : Application() {
     @Inject lateinit var notifier: Notifier
     @Inject lateinit var alerts: AlertCoordinator
+    @Inject lateinit var widgets: com.planecatcher.widget.WidgetUpdater
 
     override fun onCreate() {
         super.onCreate()
         notifier.createChannels()
         alerts.start()
+        widgets.start() // R22
     }
 }
