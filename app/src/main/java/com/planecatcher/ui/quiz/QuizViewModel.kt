@@ -178,3 +178,6 @@ class QuizViewModel @Inject constructor(
         const val RANGE_SLACK_MILES = 2.0
     }
 }
+
+/** R44: how long the tapped answer shows green or red before moving on. */
+private const val REVEAL_MS = 900L

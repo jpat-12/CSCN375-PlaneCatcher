@@ -90,7 +90,7 @@ private fun createBackdropMap(context: Context): MapView {
         setMultiTouchControls(false)
         zoomController.setVisibility(org.osmdroid.views.CustomZoomButtonsController.Visibility.NEVER)
         // Night look: inverted tiles read as a dark map that fits the Radar Night theme.
-        overlayManager.tilesOverlay.setColorFilter(TilesOverlay.INVERTED_COLORS)
+        overlayManager.tilesOverlay.setColorFilter(TilesOverlay.INVERT_COLORS)
         overlayManager.tilesOverlay.loadingBackgroundColor = android.graphics.Color.BLACK
         overlayManager.tilesOverlay.loadingLineColor = android.graphics.Color.BLACK
         setOnTouchListener { _, _ -> true }
