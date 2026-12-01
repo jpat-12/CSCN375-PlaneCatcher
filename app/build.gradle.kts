@@ -18,8 +18,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // R27: bumped for the final-version features (PR #1). R30: 1.2.0 for the Radar Night UI. R42-R46: 1.3.0 for the game feel.
-        versionCode = 6
-        versionName = "1.4.0"
+        versionCode = 7
+        versionName = "1.5.0"
     }
 
     // R27: put the version in the APK file name, e.g. PlaneCatcher-1.1.0-debug.apk.

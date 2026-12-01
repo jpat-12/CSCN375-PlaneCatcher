@@ -62,4 +62,4 @@ All tunable numbers live in `core/src/main/kotlin/com/planecatcher/core/rules/Ga
 - adsb.fi is free for personal, non-commercial use, with no uptime guarantee and about 1 request per second. If it fails, the app tries adsb.lol. (The outline's original source, airplanes.live, now needs approval by email before its API can be used.) The app spaces requests at least 2 s apart. A public release would need a licensed data source or a small proxy server.
 - Without a backend, the jump cooldown uses server `Date` headers plus `elapsedRealtime`, so changing the phone clock doesn't reset it. A reboot while offline falls back to the phone clock, but never earlier than the last trusted time.
 - The feature is called "Location Jump" everywhere and doesn't use `VpnService`, in line with Google Play's VPN policy.
-- Not built yet: cloud sync and accounts, friends, leaderboards, local events, paid jumps, share cards, a stats screen. These are tracked on the project tracker (see CLAUDE.md).
+- Not built yet: cloud sync and accounts, friends, leaderboards, local events, paid jumps, share cards. These are tracked on the project tracker (see CLAUDE.md).
