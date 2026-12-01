@@ -64,6 +64,7 @@ import com.planecatcher.ui.common.TierBadge
 import com.planecatcher.ui.common.formatDuration
 import com.planecatcher.ui.theme.color
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -256,6 +257,13 @@ private fun Caught(s: QuizUiState.Caught, onDone: () -> Unit, onView: () -> Unit
             Text("Keep hunting", style = MaterialTheme.typography.titleMedium)
         }
         OutlinedButton(onClick = onView, modifier = Modifier.fillMaxWidth()) { Text("View in Hangar") }
+        // R19: share the catch as an image card.
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        TextButton(
+            onClick = { scope.launch { com.planecatcher.ui.common.ShareCard.share(context, p, s.score.total) } },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("Share this catch") }
     }
 }
 
