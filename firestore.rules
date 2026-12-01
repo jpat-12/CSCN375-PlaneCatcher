@@ -1,0 +1,22 @@
+// R12: Firestore security rules for Blip. Paste into Firebase console > Firestore > Rules, or `firebase deploy --only firestore:rules`.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid} {
+      // Profiles are public to signed-in players (leaderboard, friend codes); only the owner writes theirs.
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.uid == uid;
+
+      // Cloud backup: owner only.
+      match /private/{doc} {
+        allow read, write: if request.auth != null && request.auth.uid == uid;
+      }
+
+      // Cheers: the owner reads them; each sender writes only their own.
+      match /cheers/{fromUid} {
+        allow read: if request.auth != null && request.auth.uid == uid;
+        allow write: if request.auth != null && request.auth.uid == fromUid;
+      }
+    }
+  }
+}

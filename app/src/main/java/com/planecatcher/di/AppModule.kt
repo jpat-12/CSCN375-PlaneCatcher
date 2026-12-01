@@ -115,5 +115,5 @@ object AppModule {
 @InstallIn(SingletonComponent::class)
 abstract class BindingsModule {
     @Binds
-    abstract fun bindPlaneRepository(impl: AdsbRepository): PlaneRepository
+    abstract fun bindPlaneRepository(impl: com.planecatcher.data.SwitchingPlaneRepository): PlaneRepository
 }

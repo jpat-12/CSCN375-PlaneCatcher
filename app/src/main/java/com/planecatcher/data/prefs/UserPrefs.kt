@@ -37,6 +37,8 @@ data class UserSettings(
     val largeText: Boolean = false,
     /** Keep the screen on while the radar is open. */
     val keepScreenOn: Boolean = true,
+    /** R16: simulated planes for usability tests instead of live data. */
+    val testMode: Boolean = false,
 )
 
 private val Context.dataStore by preferencesDataStore(name = "user_state")
@@ -54,6 +56,7 @@ class UserPrefs @Inject constructor(@ApplicationContext private val context: Con
         val sunlight = booleanPreferencesKey("sunlight_mode")
         val largeText = booleanPreferencesKey("large_text")
         val keepScreenOn = booleanPreferencesKey("keep_screen_on")
+        val testMode = booleanPreferencesKey("test_mode")
 
         val jumpCode = stringPreferencesKey("jump_code")
         val jumpName = stringPreferencesKey("jump_name")
@@ -66,6 +69,10 @@ class UserPrefs @Inject constructor(@ApplicationContext private val context: Con
 
         /** R8: points spent so far (on jump recharges). */
         val pointsSpent = intPreferencesKey("points_spent")
+
+        /** R9: jump passes bought in the store, and purchase tokens already credited. */
+        val jumpPasses = intPreferencesKey("jump_passes")
+        val grantedTokens = androidx.datastore.preferences.core.stringSetPreferencesKey("granted_purchase_tokens")
     }
 
     private val data: Flow<Preferences> = context.dataStore.data
@@ -82,6 +89,7 @@ class UserPrefs @Inject constructor(@ApplicationContext private val context: Con
             sunlightMode = p[Keys.sunlight] ?: false,
             largeText = p[Keys.largeText] ?: false,
             keepScreenOn = p[Keys.keepScreenOn] ?: true,
+            testMode = p[Keys.testMode] ?: false,
         )
     }.distinctUntilChanged()
 
@@ -109,6 +117,34 @@ class UserPrefs @Inject constructor(@ApplicationContext private val context: Con
 
     suspend fun addPointsSpent(points: Int) = context.dataStore.edit {
         it[Keys.pointsSpent] = (it[Keys.pointsSpent] ?: 0) + points
+    }
+
+    suspend fun setTestMode(v: Boolean) = context.dataStore.edit { it[Keys.testMode] = v }
+    /** R9 */
+    val jumpPasses: Flow<Int> = data.map { it[Keys.jumpPasses] ?: 0 }.distinctUntilChanged()
+
+    /** R9: credits a purchase once; returns false if this token was already credited. */
+    suspend fun grantPasses(token: String, passes: Int): Boolean {
+        var granted = false
+        context.dataStore.edit {
+            val tokens = it[Keys.grantedTokens] ?: emptySet()
+            if (token !in tokens) {
+                it[Keys.grantedTokens] = tokens + token
+                it[Keys.jumpPasses] = (it[Keys.jumpPasses] ?: 0) + passes
+                granted = true
+            }
+        }
+        return granted
+    }
+
+    /** R9: uses one pass; returns false if there were none. */
+    suspend fun usePass(): Boolean {
+        var used = false
+        context.dataStore.edit {
+            val n = it[Keys.jumpPasses] ?: 0
+            if (n > 0) { it[Keys.jumpPasses] = n - 1; used = true }
+        }
+        return used
     }
 
     suspend fun setOnboardingDone() = context.dataStore.edit { it[Keys.onboardingDone] = true }

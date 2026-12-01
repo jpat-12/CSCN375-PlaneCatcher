@@ -34,6 +34,12 @@ object GameRules {
     /** R8: points it costs to recharge a cooling-down Location Jump. */
     const val JUMP_RECHARGE_COST = 250
 
+    /** R21: points it costs to remove two wrong answers from a quiz question. */
+    const val QUIZ_HINT_COST = 25
+
+    /** R21: how many wrong answers a hint removes. */
+    const val QUIZ_HINT_REMOVES = 2
+
     /** R4: bonus for the first catch of an aircraft type. */
     const val NEW_TYPE_BONUS = 25
 

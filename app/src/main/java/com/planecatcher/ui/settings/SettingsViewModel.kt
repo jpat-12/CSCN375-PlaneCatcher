@@ -13,7 +13,32 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class SettingsViewModel @Inject constructor(private val prefs: UserPrefs) : ViewModel() {
+class SettingsViewModel @Inject constructor(
+    private val prefs: UserPrefs,
+    private val backup: com.planecatcher.data.backup.BackupRepository,
+) : ViewModel() {
+    /** R20: result of the last export or import, shown under the backup buttons. */
+    private val _backupMessage = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    val backupMessage: StateFlow<String?> = _backupMessage
+
+    fun backupFileName(): String = backup.suggestedName()
+
+    fun exportTo(uri: android.net.Uri) {
+        viewModelScope.launch {
+            _backupMessage.value = runCatching { backup.export(uri) }
+                .fold({ "Saved $it catches to the backup file." }, { "Backup failed: ${it.message}" })
+        }
+    }
+
+    fun importFrom(uri: android.net.Uri) {
+        viewModelScope.launch {
+            _backupMessage.value = runCatching { backup.import(uri) }.fold(
+                { r -> "Restored ${r.added} catches" + if (r.skipped > 0) " (${r.skipped} were already in your Hangar)." else "." },
+                { "Restore failed: ${it.message}" },
+            )
+        }
+    }
+
     val settings: StateFlow<UserSettings?> = prefs.settings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -40,6 +65,9 @@ class SettingsViewModel @Inject constructor(private val prefs: UserPrefs) : View
     }
     fun setLargeText(v: Boolean) {
         viewModelScope.launch { prefs.setLargeText(v) }
+    }
+    fun setTestMode(v: Boolean) {
+        viewModelScope.launch { prefs.setTestMode(v) }
     }
     fun setKeepScreenOn(v: Boolean) {
         viewModelScope.launch { prefs.setKeepScreenOn(v) }

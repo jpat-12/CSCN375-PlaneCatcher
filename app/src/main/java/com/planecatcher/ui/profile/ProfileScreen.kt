@@ -41,8 +41,14 @@ fun ProfileScreen(onReplayTutorial: () -> Unit) {
             },
         ) {
             Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Progress", style = MaterialTheme.typography.titleSmall) })
-            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Settings", style = MaterialTheme.typography.titleSmall) })
+            // R12: friends, leaderboard and account.
+            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Friends", style = MaterialTheme.typography.titleSmall) })
+            Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("Settings", style = MaterialTheme.typography.titleSmall) })
         }
-        if (tab == 0) ProgressScreen() else SettingsScreen(onReplayTutorial = onReplayTutorial)
+        when (tab) {
+            0 -> ProgressScreen()
+            1 -> com.planecatcher.ui.social.SocialScreen()
+            else -> SettingsScreen(onReplayTutorial = onReplayTutorial)
+        }
     }
 }

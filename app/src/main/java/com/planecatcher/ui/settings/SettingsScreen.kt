@@ -4,6 +4,7 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -92,6 +94,24 @@ fun SettingsScreen(onReplayTutorial: () -> Unit, vm: SettingsViewModel = hiltVie
         ToggleRow("Keep screen on", "Stop the screen sleeping while the radar is open", s.keepScreenOn, vm::setKeepScreenOn)
         ToggleRow("Metric units", "Kilometres and metres instead of miles and feet", s.useMetric, vm::setMetric)
 
+        // R20: back up and restore the collection as a file (Drive, Downloads, email...).
+        Section("Backup")
+        val backupMessage by vm.backupMessage.collectAsStateWithLifecycle()
+        val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { u ->
+            u?.let(vm::exportTo)
+        }
+        val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u ->
+            u?.let(vm::importFrom)
+        }
+        Text(
+            "Save your Hangar to a file you can keep in Drive or move to a new phone. Restoring adds the catches " +
+                "from a file and keeps the ones you already have.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Link("Back up collection to a file") { exportLauncher.launch(vm.backupFileName()) }
+        Link("Restore from a backup file") { importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
+        backupMessage?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+
         Section("Help")
         Link("Replay the practice catch", onReplayTutorial)
 
@@ -114,10 +134,26 @@ fun SettingsScreen(onReplayTutorial: () -> Unit, vm: SettingsViewModel = hiltVie
         Text(
             "Your location is used on this phone to find planes near you. It is sent to adsb.fi (or adsb.lol) only as " +
                 "coordinates in plane-data requests, rounded to about 10 metres. Your collection is stored only on this " +
-                "device and works offline. There are no accounts or ads.",
+                "device (and in backup files you choose to save) and works offline. There are no ads.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Text("Version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall)
+        // R16: tap the version 7 times to show the hidden test mode switch (for usability tests).
+        var versionTaps by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+        Text(
+            "Version ${BuildConfig.VERSION_NAME}",
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.clickable { versionTaps++ },
+        )
+        if (versionTaps >= 7 || s.testMode) {
+            Section("Test mode")
+            ToggleRow(
+                "Simulated planes",
+                "For usability tests: seven scripted planes loop over you every 12 minutes, with a short empty-sky " +
+                    "spell. Catches are saved like real ones (their codes start with 5E).",
+                s.testMode,
+                vm::setTestMode,
+            )
+        }
     }
 }
 
