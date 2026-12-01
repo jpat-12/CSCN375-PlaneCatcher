@@ -47,6 +47,8 @@ data class RadarState(
     val running: Boolean = false,
     val hasLocationPermission: Boolean = true,
     val mockLocation: Boolean = false,
+    /** R16: showing simulated planes. */
+    val testMode: Boolean = false,
 )
 
 /**
@@ -112,7 +114,10 @@ class RadarTracker @Inject constructor(
             val activeJump = (LocationJump.status(jump, now) as? JumpStatus.Active)?.target
 
             val dev = device.value
-            val center = activeJump?.point ?: dev?.point
+            // R16: test mode works indoors with no GPS fix by falling back to a fixed point.
+            val testMode = prefs.settings.first().testMode
+            val center = activeJump?.point ?: dev?.point ?: TEST_FALLBACK.takeIf { testMode }
+            _state.update { if (it.testMode != testMode) it.copy(testMode = testMode) else it }
             var failed = false
 
             if (center == null) {
@@ -177,6 +182,8 @@ class RadarTracker @Inject constructor(
 
     private companion object {
         const val MIN_GAP_MS = 2_000L
+        /** R16: Atlanta Hartsfield-Jackson, used by test mode when there is no location. */
+        val TEST_FALLBACK = com.planecatcher.core.model.GeoPoint(33.6407, -84.4277)
         const val WAIT_FOR_FIX_MS = 3_000L
         const val CACHE_TTL_MS = 6 * GameRules.HOUR_MS
     }

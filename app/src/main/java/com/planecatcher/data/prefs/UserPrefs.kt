@@ -37,6 +37,8 @@ data class UserSettings(
     val largeText: Boolean = false,
     /** Keep the screen on while the radar is open. */
     val keepScreenOn: Boolean = true,
+    /** R16: simulated planes for usability tests instead of live data. */
+    val testMode: Boolean = false,
 )
 
 private val Context.dataStore by preferencesDataStore(name = "user_state")
@@ -54,6 +56,7 @@ class UserPrefs @Inject constructor(@ApplicationContext private val context: Con
         val sunlight = booleanPreferencesKey("sunlight_mode")
         val largeText = booleanPreferencesKey("large_text")
         val keepScreenOn = booleanPreferencesKey("keep_screen_on")
+        val testMode = booleanPreferencesKey("test_mode")
 
         val jumpCode = stringPreferencesKey("jump_code")
         val jumpName = stringPreferencesKey("jump_name")
@@ -82,6 +85,7 @@ class UserPrefs @Inject constructor(@ApplicationContext private val context: Con
             sunlightMode = p[Keys.sunlight] ?: false,
             largeText = p[Keys.largeText] ?: false,
             keepScreenOn = p[Keys.keepScreenOn] ?: true,
+            testMode = p[Keys.testMode] ?: false,
         )
     }.distinctUntilChanged()
 
@@ -111,6 +115,7 @@ class UserPrefs @Inject constructor(@ApplicationContext private val context: Con
         it[Keys.pointsSpent] = (it[Keys.pointsSpent] ?: 0) + points
     }
 
+    suspend fun setTestMode(v: Boolean) = context.dataStore.edit { it[Keys.testMode] = v }
     suspend fun setOnboardingDone() = context.dataStore.edit { it[Keys.onboardingDone] = true }
     suspend fun setAlertsEnabled(v: Boolean) = context.dataStore.edit { it[Keys.alertsEnabled] = v }
     suspend fun setMinAlertTier(t: Tier) = context.dataStore.edit { it[Keys.minAlertTier] = t.name }

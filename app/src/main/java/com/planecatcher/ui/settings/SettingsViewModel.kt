@@ -66,6 +66,9 @@ class SettingsViewModel @Inject constructor(
     fun setLargeText(v: Boolean) {
         viewModelScope.launch { prefs.setLargeText(v) }
     }
+    fun setTestMode(v: Boolean) {
+        viewModelScope.launch { prefs.setTestMode(v) }
+    }
     fun setKeepScreenOn(v: Boolean) {
         viewModelScope.launch { prefs.setKeepScreenOn(v) }
     }

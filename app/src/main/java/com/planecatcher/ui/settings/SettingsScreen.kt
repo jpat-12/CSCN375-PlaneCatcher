@@ -4,6 +4,7 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -135,7 +137,23 @@ fun SettingsScreen(onReplayTutorial: () -> Unit, vm: SettingsViewModel = hiltVie
                 "device (and in backup files you choose to save) and works offline. There are no ads.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Text("Version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall)
+        // R16: tap the version 7 times to show the hidden test mode switch (for usability tests).
+        var versionTaps by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+        Text(
+            "Version ${BuildConfig.VERSION_NAME}",
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.clickable { versionTaps++ },
+        )
+        if (versionTaps >= 7 || s.testMode) {
+            Section("Test mode")
+            ToggleRow(
+                "Simulated planes",
+                "For usability tests: seven scripted planes loop over you every 12 minutes, with a short empty-sky " +
+                    "spell. Catches are saved like real ones (their codes start with 5E).",
+                s.testMode,
+                vm::setTestMode,
+            )
+        }
     }
 }
 

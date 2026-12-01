@@ -248,7 +248,7 @@ fun RadarStatus(state: HomeUiState, inRangeCount: Int, textColor: Color = Materi
     val radar = state.radar
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
     when {
-        radar.jumpTarget == null && !radar.hasLocationPermission -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        radar.jumpTarget == null && !radar.hasLocationPermission && !radar.testMode -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Blip needs your location to find planes above you.", color = textColor)
             Button(onClick = {
                 launcher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
@@ -276,6 +276,10 @@ fun RadarStatus(state: HomeUiState, inRangeCount: Int, textColor: Color = Materi
                 color = textColor,
             )
         }
+    }
+    if (radar.testMode) {
+        // R16
+        Notice("Test mode: these are simulated planes. Turn it off in Settings.")
     }
     if (radar.mockLocation) {
         Notice("Mock location detected. Catching is off until real GPS is used. Location Jump still works.")
