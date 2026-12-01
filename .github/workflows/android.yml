@@ -31,6 +31,9 @@ jobs:
           fi
           [ -f app/google-services.json ] && echo "Firebase: on" || echo "Firebase: off (no config)"
 
+      - name: App tests (R24)
+        run: ./gradlew :app:testDebugUnitTest
+
       - name: Build debug APK
         run: ./gradlew :app:assembleDebug
 
