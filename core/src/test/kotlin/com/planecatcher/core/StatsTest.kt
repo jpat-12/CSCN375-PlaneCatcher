@@ -55,3 +55,16 @@ class StatsTest {
         assertEquals(9, s.busiestHour)
     }
 }
+
+/** R21: a hint removes two wrong answers and never the right one. */
+class QuizHintTest {
+    @Test
+    fun hint_keeps_the_correct_answer() {
+        val q = com.planecatcher.core.quiz.QuizQuestion("k", "Q?", listOf("a", "b", "c", "d"), correctIndex = 2)
+        repeat(50) { seed ->
+            val hidden = q.hintRemovals(kotlin.random.Random(seed))
+            assertEquals(com.planecatcher.core.rules.GameRules.QUIZ_HINT_REMOVES, hidden.size)
+            org.junit.Assert.assertFalse(2 in hidden)
+        }
+    }
+}

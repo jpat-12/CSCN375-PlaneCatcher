@@ -28,6 +28,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -35,10 +36,12 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -95,7 +98,7 @@ fun QuizScreen(
                 Text("Try again in ${formatDuration(s.retryAtMs - now)}. You can still try other planes.")
                 Button(onClick = onDone) { Text("Keep hunting") }
             }
-            is QuizUiState.Asking -> Asking(s, vm::answer)
+            is QuizUiState.Asking -> Asking(s, vm::answer, vm::useHint)
             is QuizUiState.Caught -> Caught(s, onDone = onDone, onView = { onOpenCollection(s.plane.hex) })
             is QuizUiState.Missed -> {
                 Text("It got away!", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.error)
@@ -122,7 +125,7 @@ fun QuizScreen(
 }
 
 @Composable
-private fun Asking(s: QuizUiState.Asking, onAnswer: (Int) -> Unit) {
+private fun Asking(s: QuizUiState.Asking, onAnswer: (Int) -> Unit, onHint: () -> Unit) {
     val a = s.plane.aircraft
     PlanePhoto(s.photo?.url, s.plane.tier, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
     if (s.photo != null) {
@@ -160,8 +163,16 @@ private fun Asking(s: QuizUiState.Asking, onAnswer: (Int) -> Unit) {
             i == s.chosen -> AnswerLook.Wrong
             else -> AnswerLook.Dim
         }
-        AnswerButton("${'A' + i}.  $option", look, enabled = !s.submitting, onClick = { onAnswer(i) })
+        // R21: answers removed by a hint stay in place but fade out and can't be tapped.
+        val removed = i in s.hidden && s.chosen == null
+        AnswerButton(
+            "${'A' + i}.  $option",
+            if (removed) AnswerLook.Dim else look,
+            enabled = !s.submitting && !removed,
+            onClick = { onAnswer(i) },
+        )
     }
+    HintButton(s, onHint)
     Text(
         "Miss it and this plane locks for ${formatDuration(com.planecatcher.core.rules.GameRules.QUIZ_LOCK_MS)}.",
         style = MaterialTheme.typography.labelMedium,
@@ -386,4 +397,39 @@ private fun RewardsCard(r: com.planecatcher.domain.Rewards) {
 private fun Message(text: String, onDone: () -> Unit) {
     Text(text, style = MaterialTheme.typography.titleMedium)
     Button(onClick = onDone) { Text("Keep hunting") }
+}
+
+/** R21: spend points to remove two wrong answers, with a confirm like the jump recharge (R40). */
+@Composable
+private fun HintButton(s: QuizUiState.Asking, onHint: () -> Unit) {
+    val cost = com.planecatcher.core.rules.GameRules.QUIZ_HINT_COST
+    var confirming by remember { mutableStateOf(false) }
+    when {
+        s.hidden.isNotEmpty() -> Text(
+            "Hint used: two wrong answers removed.",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        s.chosen != null -> Unit
+        else -> TextButton(
+            onClick = { confirming = true },
+            enabled = !s.submitting && s.pointsAvailable >= cost,
+        ) {
+            Text(
+                if (s.pointsAvailable >= cost) "Use a hint: remove two wrong answers ($cost pts)"
+                else "Hints cost $cost points (you have ${s.pointsAvailable})",
+            )
+        }
+    }
+    if (confirming) {
+        AlertDialog(
+            onDismissRequest = { confirming = false },
+            title = { Text("Spend $cost points?") },
+            text = { Text("Two wrong answers will be removed. You have ${s.pointsAvailable} points.") },
+            confirmButton = {
+                TextButton(onClick = { confirming = false; onHint() }) { Text("Spend $cost") }
+            },
+            dismissButton = { TextButton(onClick = { confirming = false }) { Text("Cancel") } },
+        )
+    }
 }

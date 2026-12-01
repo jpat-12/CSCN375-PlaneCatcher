@@ -21,4 +21,9 @@ data class QuizQuestion(
 
     val correctAnswer: String get() = options[correctIndex]
     fun isCorrect(choice: Int): Boolean = choice == correctIndex
+
+    /** R21: the wrong answers a hint hides; never the correct one. */
+    fun hintRemovals(random: kotlin.random.Random = kotlin.random.Random.Default): Set<Int> =
+        options.indices.filter { it != correctIndex }.shuffled(random)
+            .take(com.planecatcher.core.rules.GameRules.QUIZ_HINT_REMOVES).toSet()
 }

@@ -51,6 +51,10 @@ sealed interface QuizUiState {
         val chosen: Int? = null,
         /** R17: where the flight is coming from and going to, when known. */
         val route: FlightRoute? = null,
+        /** R21: wrong answers a hint has removed. */
+        val hidden: Set<Int> = emptySet(),
+        /** R21: points available to spend on a hint. */
+        val pointsAvailable: Int = 0,
     ) : QuizUiState
     data class Caught(
         val plane: CaughtPlaneEntity,
@@ -83,6 +87,7 @@ class QuizViewModel @Inject constructor(
     private val clock: TrustedClock,
     private val progress: ProgressRepository,
     private val feedback: Feedback,
+    private val prefs: com.planecatcher.data.prefs.UserPrefs,
 ) : ViewModel() {
     private val hex: String = checkNotNull(savedState["hex"])
 
@@ -133,7 +138,10 @@ class QuizViewModel @Inject constructor(
         // A retry after a wrong answer gets a different question.
         val question = generator.generate(plane.aircraft, avoidKind = lock?.failedKind)
         val cachedRoute = routes.cached(plane.aircraft.callsign)
-        _state.value = QuizUiState.Asking(plane, question, photos.cached(hex), route = cachedRoute)
+        _state.value = QuizUiState.Asking(
+            plane, question, photos.cached(hex), route = cachedRoute,
+            pointsAvailable = progress.current().availablePoints,
+        )
         // R17: fetch the route in parallel with the photo.
         if (cachedRoute == null) {
             viewModelScope.launch {
@@ -146,6 +154,33 @@ class QuizViewModel @Inject constructor(
             (_state.value as? QuizUiState.Asking)?.let { _state.value = it.copy(photo = photo) }
         }
     }
+
+    /** R21: spend points to remove two wrong answers. */
+    fun useHint() {
+        val asking = _state.value as? QuizUiState.Asking ?: return
+        if (asking.submitting || asking.hidden.isNotEmpty() || hinting) return
+        hinting = true
+        viewModelScope.launch {
+            try {
+                val available = progress.current().availablePoints
+                if (available < GameRules.QUIZ_HINT_COST) {
+                    (_state.value as? QuizUiState.Asking)?.let { _state.value = it.copy(pointsAvailable = available) }
+                    return@launch
+                }
+                prefs.addPointsSpent(GameRules.QUIZ_HINT_COST)
+                (_state.value as? QuizUiState.Asking)?.let {
+                    _state.value = it.copy(
+                        hidden = it.question.hintRemovals(),
+                        pointsAvailable = available - GameRules.QUIZ_HINT_COST,
+                    )
+                }
+            } finally {
+                hinting = false
+            }
+        }
+    }
+
+    private var hinting = false
 
     fun answer(choice: Int) {
         val asking = _state.value as? QuizUiState.Asking ?: return

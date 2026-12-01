@@ -137,7 +137,7 @@ fun ProgressScreen(vm: ProgressViewModel = hiltViewModel()) {
             HorizontalDivider()
             PointsRow("Total earned", p.totalPoints, bold = true)
             // R8: spending lowers what's available, never your level.
-            if (p.spentPoints > 0) PointsRow("Spent on jump recharges", -p.spentPoints)
+            if (p.spentPoints > 0) PointsRow("Spent on recharges and hints", -p.spentPoints)
             PointsRow("Available to spend", p.availablePoints, bold = true)
             Text(
                 "Spend ${com.planecatcher.core.rules.GameRules.JUMP_RECHARGE_COST} points to recharge a Location Jump " +
