@@ -193,8 +193,30 @@ fun JumpCard(
                         )
                         if (onRecharge != null && availablePoints != null) {
                             val cost = GameRules.JUMP_RECHARGE_COST
+                            // R40: ask before spending points, so a stray tap can't.
+                            var confirming by remember { mutableStateOf(false) }
+                            if (confirming) {
+                                androidx.compose.material3.AlertDialog(
+                                    onDismissRequest = { confirming = false },
+                                    title = { Text("Spend $cost points?") },
+                                    text = {
+                                        Text(
+                                            "Your next Location Jump unlocks right away. You'll have " +
+                                                "${availablePoints - cost} points left. Your level stays the same.",
+                                        )
+                                    },
+                                    confirmButton = {
+                                        androidx.compose.material3.TextButton(onClick = { confirming = false; onRecharge() }) {
+                                            Text("Spend $cost")
+                                        }
+                                    },
+                                    dismissButton = {
+                                        androidx.compose.material3.TextButton(onClick = { confirming = false }) { Text("Cancel") }
+                                    },
+                                )
+                            }
                             OutlinedButton(
-                                onClick = onRecharge,
+                                onClick = { confirming = true },
                                 enabled = availablePoints >= cost,
                                 modifier = Modifier.padding(top = 6.dp),
                             ) {
@@ -234,7 +256,8 @@ fun RadarStatus(state: HomeUiState, inRangeCount: Int, textColor: Color = Materi
         }
         radar.center == null -> Text(
             "Finding your location… If this takes a while, make sure location is on " +
-                "(on Windows: Settings → Privacy → Location), or use a Location Jump.",
+                // R38: Android directions, not Windows ones.
+                "(swipe down from the top of the screen and tap Location), or use a Location Jump.",
             color = textColor,
         )
         radar.error != null -> Notice(radar.error)
