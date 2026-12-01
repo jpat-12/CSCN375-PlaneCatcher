@@ -244,7 +244,7 @@ private fun StatsSection(s: CatchStats, useMetric: Boolean) {
         s.highest?.let { r -> StatRow("Highest catch", "${formatAltitude(r.altitudeFt, useMetric)} · ${typeName(r.typeCode)}") }
         s.farthest?.let { r -> StatRow("Farthest catch", "${formatDistance(r.distanceMiles, useMetric)} · ${typeName(r.typeCode)}") }
         s.bestDay?.let { d ->
-            StatRow("Best day", "${d.count} planes · ${d.date.format(DateTimeFormatter.ofPattern("MMM d, yyyy"))}")
+            StatRow("Best day", "${d.count} ${if (d.count == 1) "plane" else "planes"} · ${d.date.format(DateTimeFormatter.ofPattern("MMM d, yyyy"))}")
         }
         s.busiestHour?.let { h ->
             val start = LocalTime.of(h, 0).format(DateTimeFormatter.ofPattern("h a"))

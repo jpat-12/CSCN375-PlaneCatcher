@@ -209,7 +209,7 @@ private fun SignedIn(a: Account.SignedIn, data: SocialData, busy: Boolean, vm: S
             HorizontalDivider()
             Text(f.name, style = MaterialTheme.typography.titleMedium)
             Text(
-                "Level ${f.level} · ${f.totalPoints} pts · ${f.catches} planes · ${f.streak}-day streak",
+                "Level ${f.level} · ${f.totalPoints} pts · ${f.catches} ${if (f.catches == 1) "plane" else "planes"} · ${f.streak}-day streak",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             f.lastCatch?.let { last ->

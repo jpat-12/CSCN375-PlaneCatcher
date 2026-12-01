@@ -50,7 +50,7 @@ object ShareCard {
     }
 
     fun caption(plane: CaughtPlaneEntity, points: Int): String =
-        "I caught a ${tierName(plane.tier)} ${typeName(plane)} for $points points in Plane Catcher!"
+        "I caught a ${tierName(plane.tier)} ${typeName(plane)} for $points points in Blip!"
 
     private fun typeName(p: CaughtPlaneEntity) =
         p.typeName ?: AircraftCatalog.lookup(p.typeCode)?.fullName ?: p.typeCode ?: "plane"
@@ -143,7 +143,7 @@ object ShareCard {
         c.drawText(formatDate(p.caughtAt) + (p.jumpCode?.let { "  ·  via Location Jump to $it" } ?: ""), left, y, text(38f, 0xFFB0BEC5.toInt()))
 
         // Footer.
-        c.drawText("PLANE CATCHER", left, H - 80f, text(40f, 0xFF3DDC84.toInt(), bold = true))
+        c.drawText("BLIP", left, H - 80f, text(40f, 0xFF3DDC84.toInt(), bold = true))
         if (photo != null) {
             val credit = "Photo © ${p.photographer ?: "unknown"} · planespotters.net"
             val cp = text(28f, 0xFF78909C.toInt())

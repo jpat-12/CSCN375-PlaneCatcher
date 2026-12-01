@@ -73,7 +73,7 @@ fun RadarView(
             .aspectRatio(1f)
             // R23: TalkBack reads the planes and offers one action per plane to open it.
             .semantics {
-                contentDescription = "Radar showing ${planes.size} planes within 10 miles. " +
+                contentDescription = "Radar showing ${planes.size} ${if (planes.size == 1) "plane" else "planes"} within 10 miles. " +
                     planes.sortedBy { it.distanceMiles }.take(8).joinToString(". ") { p -> describe(p, p.hex in caughtHexes) }
                 customActions = planes.sortedBy { it.distanceMiles }.map { p ->
                     CustomAccessibilityAction("Open ${p.aircraft.displayName}") { onPlaneTap(p.hex); true }
