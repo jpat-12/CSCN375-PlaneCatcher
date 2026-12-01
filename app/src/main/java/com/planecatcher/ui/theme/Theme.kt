@@ -171,3 +171,13 @@ val Tier.color: Color
             Tier.LEGENDARY -> Color(0xFFFFD54F)
         }
     }
+
+/** R23: a shape per tier, so tiers can be told apart without colour (shown in badges and on the radar). */
+val Tier.symbol: String
+    get() = when (this) {
+        Tier.COMMON -> "●"
+        Tier.UNCOMMON -> "◆"
+        Tier.RARE -> "▲"
+        Tier.EPIC -> "★"
+        Tier.LEGENDARY -> "♛"
+    }

@@ -223,6 +223,8 @@ private fun PlaneMap(
                 view.overlays.add(
                     Marker(view).apply {
                         position = GeoPoint(p.aircraft.lat, p.aircraft.lon)
+                        // R23: name the marker for accessibility services.
+                        title = "${p.tier.displayName} ${p.aircraft.typeCode ?: ""} ${p.aircraft.displayName}".trim()
                         icon = planeIcon(context, tierColors.getValue(p.tier))
                         rotation = -(p.aircraft.headingDeg ?: 0.0).toFloat()
                         isFlat = true
