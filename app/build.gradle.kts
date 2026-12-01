@@ -20,6 +20,12 @@ android {
         // R27: bumped for the final-version features (PR #1). R30: 1.2.0 for the Radar Night UI. R42-R46: 1.3.0 for the game feel.
         versionCode = 7
         versionName = "1.5.0"
+        // R25: newer tier tables are fetched from here (the copy on the default branch), so rarities can change without a release.
+        buildConfigField(
+            "String",
+            "TIERS_URL",
+            "\"https://raw.githubusercontent.com/jpat-12/CSCN375-PlaneCatcher/claude/new-session-qnxx0e/app/src/main/assets/tiers.json\"",
+        )
     }
 
     // R27: put the version in the APK file name, e.g. PlaneCatcher-1.1.0-debug.apk.

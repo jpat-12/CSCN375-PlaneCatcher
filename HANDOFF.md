@@ -64,6 +64,12 @@ Hilt wires it together in `di/AppModule.kt`. App paths are under `app/src/main/j
 
   Use a Location Jump to get planes indoors; mock-location apps block catching.
 
+## Changing tiers without a release (R25)
+
+Edit `app/src/main/assets/tiers.json` on the default branch and **raise its `version`**. Phones download it
+(at most every 12 hours, on app start) from raw.githubusercontent.com and use it if the version is higher than
+what they have. The same file ships in the next APK.
+
 ## Tracker and R-numbers
 
 All work lives on the [Plane Catcher Tracker](https://claude.ai/artifact/5Le126LpdS2ueZfXCT9dUU). Reuse it, never make a second.
