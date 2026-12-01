@@ -365,6 +365,11 @@ private fun ScoreBreakdown(score: com.planecatcher.core.progress.CatchScore) {
         val muted = MaterialTheme.colorScheme.onSurfaceVariant
         Text("${score.base} for the tier", color = muted)
         if (score.newTypeBonus > 0) Text("+${score.newTypeBonus} new type bonus!", color = MaterialTheme.colorScheme.primary)
+        // R13
+        if (score.eventBonus > 0) {
+            val title = com.planecatcher.core.events.WeekendEvents.activeOn(java.time.LocalDate.now())?.title ?: "Weekend event"
+            Text("+${score.eventBonus} $title bonus!", color = MaterialTheme.colorScheme.primary)
+        }
         if (score.milestoneBonus > 0) {
             Text("+${score.milestoneBonus} for your ${score.typeCount}th of this type!", color = MaterialTheme.colorScheme.primary)
         }

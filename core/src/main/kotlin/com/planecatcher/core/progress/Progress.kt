@@ -25,6 +25,8 @@ data class ProgressSummary(
     val newTypeBonus: Int = 0,
     /** R5: duplicate milestone bonuses. */
     val milestoneBonus: Int = 0,
+    /** R13: weekend event bonuses. */
+    val eventBonus: Int = 0,
     val setBonus: Int,
     val challengeBonus: Int,
     val level: LevelInfo,
@@ -41,7 +43,7 @@ data class ProgressSummary(
     val spentPoints: Int = 0,
 ) {
     /** Every point ever earned. Doubles as XP. */
-    val totalPoints: Int get() = catchPoints + newTypeBonus + milestoneBonus + setBonus + challengeBonus
+    val totalPoints: Int get() = catchPoints + newTypeBonus + milestoneBonus + eventBonus + setBonus + challengeBonus
     /** R8: points left to spend. */
     val availablePoints: Int get() = (totalPoints - spentPoints).coerceAtLeast(0)
     val typesCaught: Int get() = book.count { it.caught }
@@ -71,10 +73,11 @@ object Progress {
         val caughtTypes = catches.mapNotNull { it.typeCode?.uppercase() }.toSet()
         val sets = CollectionSets.progress(caughtTypes)
         val setBonus = sets.filter { it.complete }.sumOf { it.set.bonus }
-        val scores = Scoring.score(catches).values
+        val scores = Scoring.score(catches, zone).values
         val catchPoints = scores.sumOf { it.base }
         val newTypeBonus = scores.sumOf { it.newTypeBonus }
         val milestoneBonus = scores.sumOf { it.milestoneBonus }
+        val eventBonus = scores.sumOf { it.eventBonus }
         val typeCounts = Scoring.typeCounts(catches)
         val (streak, best) = streaks(byDay.keys, today)
 
@@ -82,9 +85,10 @@ object Progress {
             catchPoints = catchPoints,
             newTypeBonus = newTypeBonus,
             milestoneBonus = milestoneBonus,
+            eventBonus = eventBonus,
             setBonus = setBonus,
             challengeBonus = challengeBonus,
-            level = Levels.infoFor(catchPoints + newTypeBonus + milestoneBonus + setBonus + challengeBonus),
+            level = Levels.infoFor(catchPoints + newTypeBonus + milestoneBonus + eventBonus + setBonus + challengeBonus),
             streakDays = streak,
             bestStreakDays = best,
             caughtToday = today in byDay,

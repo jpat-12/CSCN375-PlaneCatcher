@@ -97,6 +97,12 @@ fun PlanePopup(
                 )
                 // R3/R4/R6: what this catch is worth and whether the type is new.
                 val pts = popup.plane.tier.points
+                // R13: say when this weekend's event doubles the tier points.
+                com.planecatcher.core.events.WeekendEvents.activeOn(java.time.LocalDate.now())
+                    ?.takeIf { com.planecatcher.core.events.WeekendEvents.matches(it, a.typeCode) }
+                    ?.let { ev ->
+                        Text("${ev.title}: +$pts bonus points!", color = MaterialTheme.colorScheme.primary)
+                    }
                 Text(
                     if (typeCount == 0 && a.typeCode != null) {
                         "Worth $pts points + ${GameRules.NEW_TYPE_BONUS} new-type bonus"

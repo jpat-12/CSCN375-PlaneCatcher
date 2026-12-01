@@ -2,6 +2,7 @@ package com.planecatcher.ui.progress
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -59,7 +60,12 @@ import javax.inject.Inject
 class ProgressViewModel @Inject constructor(
     repo: ProgressRepository,
     prefs: com.planecatcher.data.prefs.UserPrefs,
+    tracker: com.planecatcher.domain.RadarTracker,
 ) : ViewModel() {
+    /** R13: where the radar is, for airshows near you. */
+    val center: StateFlow<com.planecatcher.core.model.GeoPoint?> = tracker.state.map { it.center }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), tracker.state.value.center)
+
     val summary: StateFlow<ProgressSummary?> = repo.summary
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -78,6 +84,7 @@ fun ProgressScreen(vm: ProgressViewModel = hiltViewModel()) {
     val summary by vm.summary.collectAsStateWithLifecycle()
     val stats by vm.stats.collectAsStateWithLifecycle()
     val useMetric by vm.useMetric.collectAsStateWithLifecycle()
+    val center by vm.center.collectAsStateWithLifecycle()
     val p = summary ?: return
 
     Column(
@@ -132,6 +139,7 @@ fun ProgressScreen(vm: ProgressViewModel = hiltViewModel()) {
             PointsRow("From catches", p.catchPoints)
             PointsRow("New type bonuses", p.newTypeBonus) // R4
             PointsRow("Milestone bonuses", p.milestoneBonus) // R5
+            if (p.eventBonus > 0) PointsRow("Weekend event bonuses", p.eventBonus) // R13
             PointsRow("Set bonuses", p.setBonus)
             PointsRow("Challenge rewards", p.challengeBonus)
             HorizontalDivider()
@@ -145,6 +153,9 @@ fun ProgressScreen(vm: ProgressViewModel = hiltViewModel()) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+
+        // R13: this weekend's in-app event and airshows near you.
+        EventsSection(center, useMetric)
 
         // R18: stats from the collection.
         stats?.let { StatsSection(it, useMetric) }
@@ -288,5 +299,57 @@ private fun DayChart(s: CatchStats) {
         val fmt = DateTimeFormatter.ofPattern("MMM d")
         Text(s.recentDays.first().date.format(fmt), style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
         Text("Today", style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+/** R13: local events: the weekend double-points event and yearly airshows near the radar. */
+@Composable
+private fun EventsSection(center: com.planecatcher.core.model.GeoPoint?, useMetric: Boolean) {
+    val today = java.time.LocalDate.now()
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    SectionCard {
+        Text("Events", style = MaterialTheme.typography.titleLarge)
+        val active = com.planecatcher.core.events.WeekendEvents.activeOn(today)
+        if (active != null) {
+            Text("This weekend: ${active.title}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            Text("${active.description}, all Saturday and Sunday.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            val (sat, ev) = com.planecatcher.core.events.WeekendEvents.next(today)
+            Text("Next: ${ev.title}", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "${ev.description}, Saturday ${sat.format(DateTimeFormatter.ofPattern("MMM d"))} and Sunday.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        HorizontalDivider()
+        Text("Airshows near you", style = MaterialTheme.typography.titleSmall)
+        if (center == null) {
+            Text("Open the Radar so Blip knows where you are.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            val shows = com.planecatcher.core.events.Airshows.nearby(center, today).take(5)
+            if (shows.isEmpty()) {
+                Text("No big yearly airshows within 400 miles that Blip knows of.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            shows.forEach { n ->
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            uri.openUri("https://www.google.com/search?q=" + java.net.URLEncoder.encode("${n.show.name} ${n.nextMonthStart.year} dates", "UTF-8"))
+                        }
+                        .padding(vertical = 4.dp),
+                ) {
+                    Text(n.show.name, style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "${n.show.place} · ${formatDistance(n.distanceMiles, useMetric)} · usually ${n.show.timing} ${n.nextMonthStart.year}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (shows.isNotEmpty()) {
+                Text("Dates change every year: tap a show to look up this year's.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     }
 }

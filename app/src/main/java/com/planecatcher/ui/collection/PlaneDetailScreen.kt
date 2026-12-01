@@ -115,6 +115,7 @@ fun PlaneDetailScreen(onBack: () -> Unit, vm: PlaneDetailViewModel = hiltViewMod
             StatRow("Tier points", "${sc.base}")
             StatRow("New type bonus", sc.newTypeBonus.takeIf { it > 0 }?.let { "+$it" })
             StatRow("Milestone bonus", sc.milestoneBonus.takeIf { it > 0 }?.let { "+$it" })
+            StatRow("Weekend event bonus", sc.eventBonus.takeIf { it > 0 }?.let { "+$it" }) // R13
         }
         }
 
