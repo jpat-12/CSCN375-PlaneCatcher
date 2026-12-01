@@ -27,8 +27,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // R27: bumped for the final-version features (PR #1). R30: 1.2.0 for the Radar Night UI. R42-R46: 1.3.0 for the game feel.
-        versionCode = 7
-        versionName = "1.5.0"
+        versionCode = 8
+        versionName = "1.6.0"
         // R25: newer tier tables are fetched from here (the copy on the default branch), so rarities can change without a release.
         buildConfigField(
             "String",
