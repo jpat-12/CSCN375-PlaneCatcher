@@ -131,6 +131,8 @@ dependencies {
     implementation(libs.firebase.auth)
     implementation(libs.firebase.firestore)
     implementation(libs.kotlinx.coroutines.play.services)
+    // Firebase pulls in the empty "listenablefuture" stub; CameraX needs the real ListenableFuture from Guava.
+    implementation(libs.guava)
     implementation(libs.osmdroid)
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)
