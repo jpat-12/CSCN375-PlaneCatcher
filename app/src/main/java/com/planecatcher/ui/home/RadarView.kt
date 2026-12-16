@@ -19,7 +19,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.planecatcher.core.radar.NearbyPlane
@@ -67,7 +71,14 @@ fun RadarView(
         modifier
             .fillMaxWidth()
             .aspectRatio(1f)
-            .semantics { contentDescription = "Radar showing ${planes.size} planes within 10 miles" }
+            // R23: TalkBack reads the planes and offers one action per plane to open it.
+            .semantics {
+                contentDescription = "Radar showing ${planes.size} ${if (planes.size == 1) "plane" else "planes"} within 10 miles. " +
+                    planes.sortedBy { it.distanceMiles }.take(8).joinToString(". ") { p -> describe(p, p.hex in caughtHexes) }
+                customActions = planes.sortedBy { it.distanceMiles }.map { p ->
+                    CustomAccessibilityAction("Open ${p.aircraft.displayName}") { onPlaneTap(p.hex); true }
+                }
+            }
             .pointerInput(planes) {
                 detectTapGestures { tap ->
                     val radius = min(size.width, size.height) / 2f * 0.95f
@@ -109,17 +120,47 @@ fun RadarView(
             val pos = blipPosition(p, c, radius)
             val caught = p.hex in caughtHexes
             val tc = tierColors.getValue(p.tier)
+            // R23: each tier has its own blip shape, not just its own colour.
+            val shape = tierShape(p.tier, pos, 7.dp.toPx())
             if (caught) {
-                drawCircle(tc, 6.dp.toPx(), pos, style = Stroke(2.dp.toPx()))
+                drawPath(shape, tc, style = Stroke(2.dp.toPx()))
             } else {
                 drawCircle(tc.copy(alpha = 0.45f * (1f - pulse)), (8f + 14f * pulse).dp.toPx(), pos)
                 drawCircle(tc.copy(alpha = 0.3f), 10.dp.toPx(), pos)
-                drawCircle(tc, 6.dp.toPx(), pos)
+                drawPath(shape, tc)
             }
         }
 
         drawCircle(centerColor, 5.dp.toPx(), c)
     }
+}
+
+/** R23: circle, diamond, triangle, 4-point star, 5-point star from Common to Legendary. */
+private fun tierShape(tier: Tier, c: Offset, r: Float): Path = Path().apply {
+    fun star(points: Int, inner: Float) {
+        for (i in 0 until points * 2) {
+            val rr = if (i % 2 == 0) r * 1.25f else r * inner
+            val a = Math.toRadians(-90.0 + i * 180.0 / points)
+            val x = c.x + (rr * cos(a)).toFloat()
+            val y = c.y + (rr * sin(a)).toFloat()
+            if (i == 0) moveTo(x, y) else lineTo(x, y)
+        }
+        close()
+    }
+    when (tier) {
+        Tier.COMMON -> addOval(Rect(c, r * 0.9f))
+        Tier.UNCOMMON -> { moveTo(c.x, c.y - r * 1.1f); lineTo(c.x + r * 1.1f, c.y); lineTo(c.x, c.y + r * 1.1f); lineTo(c.x - r * 1.1f, c.y); close() }
+        Tier.RARE -> { moveTo(c.x, c.y - r * 1.2f); lineTo(c.x + r * 1.1f, c.y + r * 0.8f); lineTo(c.x - r * 1.1f, c.y + r * 0.8f); close() }
+        Tier.EPIC -> star(4, 0.45f)
+        Tier.LEGENDARY -> star(5, 0.5f)
+    }
+}
+
+private fun describe(p: NearbyPlane, caught: Boolean): String {
+    val dirs = listOf("north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest")
+    val dir = dirs[(((p.bearingDeg % 360 + 360) % 360 + 22.5) / 45).toInt() % 8]
+    val type = com.planecatcher.core.catalog.AircraftCatalog.lookup(p.aircraft.typeCode)?.fullName ?: p.aircraft.typeCode ?: "Unknown type"
+    return "${p.tier.displayName} $type, %.1f miles $dir".format(p.distanceMiles) + if (caught) ", already caught" else ""
 }
 
 private fun blipPosition(p: NearbyPlane, c: Offset, radius: Float): Offset {

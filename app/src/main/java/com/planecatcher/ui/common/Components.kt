@@ -29,11 +29,13 @@ import androidx.compose.ui.unit.dp
 import coil.compose.SubcomposeAsyncImage
 import com.planecatcher.core.model.Tier
 import com.planecatcher.ui.theme.color
+import com.planecatcher.ui.theme.symbol
 
 @Composable
 fun TierBadge(tier: Tier, modifier: Modifier = Modifier) {
     Text(
-        text = tier.displayName.uppercase(),
+        // R23: shape + name, so the tier never depends on colour alone.
+        text = "${tier.symbol} ${tier.displayName.uppercase()}",
         color = if (tier.color.luminance() > 0.4f) Color.Black else Color.White,
         style = MaterialTheme.typography.labelSmall,
         fontWeight = FontWeight.ExtraBold,

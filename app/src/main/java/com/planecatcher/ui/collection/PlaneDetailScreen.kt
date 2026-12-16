@@ -12,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -19,6 +20,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
@@ -31,6 +34,8 @@ import com.planecatcher.core.catalog.Airlines
 import com.planecatcher.core.catalog.RegistrationCountries
 import com.planecatcher.ui.common.BlipCard
 import com.planecatcher.ui.common.PlanePhoto
+import com.planecatcher.ui.common.ShareCard
+import kotlinx.coroutines.launch
 import com.planecatcher.ui.common.TierBadge
 import com.planecatcher.ui.common.formatAltitude
 import com.planecatcher.ui.common.formatDateTime
@@ -44,6 +49,8 @@ fun PlaneDetailScreen(onBack: () -> Unit, vm: PlaneDetailViewModel = hiltViewMod
     val score by vm.score.collectAsStateWithLifecycle()
     val sameType by vm.sameType.collectAsStateWithLifecycle()
     val uri = LocalUriHandler.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     Column(
         Modifier
@@ -54,7 +61,13 @@ fun PlaneDetailScreen(onBack: () -> Unit, vm: PlaneDetailViewModel = hiltViewMod
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
-            Text("Hangar", style = MaterialTheme.typography.titleLarge)
+            Text("Hangar", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            // R19: share this catch as an image card.
+            plane?.let { p ->
+                IconButton(onClick = { scope.launch { ShareCard.share(context, p, score?.total ?: p.points) } }) {
+                    Icon(Icons.Filled.Share, contentDescription = "Share this catch")
+                }
+            }
         }
         val p = plane ?: return@Column
         val info = AircraftCatalog.lookup(p.typeCode)
@@ -102,6 +115,7 @@ fun PlaneDetailScreen(onBack: () -> Unit, vm: PlaneDetailViewModel = hiltViewMod
             StatRow("Tier points", "${sc.base}")
             StatRow("New type bonus", sc.newTypeBonus.takeIf { it > 0 }?.let { "+$it" })
             StatRow("Milestone bonus", sc.milestoneBonus.takeIf { it > 0 }?.let { "+$it" })
+            StatRow("Weekend event bonus", sc.eventBonus.takeIf { it > 0 }?.let { "+$it" }) // R13
         }
         }
 

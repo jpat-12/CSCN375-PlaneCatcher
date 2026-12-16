@@ -9,7 +9,16 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
+// R12: Firebase (accounts, friends, leaderboards) switches on when app/google-services.json is present.
+// Without it the app builds and runs as before, and the Friends tab explains the setup.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 android {
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
     namespace = "com.planecatcher"
     compileSdk = 35
 
@@ -18,8 +27,14 @@ android {
         minSdk = 26
         targetSdk = 35
         // R27: bumped for the final-version features (PR #1). R30: 1.2.0 for the Radar Night UI. R42-R46: 1.3.0 for the game feel.
-        versionCode = 5
-        versionName = "1.3.0"
+        versionCode = 10
+        versionName = "1.6.2"
+        // R25: newer tier tables are fetched from here (the copy on the default branch), so rarities can change without a release.
+        buildConfigField(
+            "String",
+            "TIERS_URL",
+            "\"https://raw.githubusercontent.com/jpat-12/CSCN375-PlaneCatcher/claude/new-session-qnxx0e/app/src/main/assets/tiers.json\"",
+        )
     }
 
     // R27: put the version in the APK file name, e.g. PlaneCatcher-1.1.0-debug.apk.
@@ -110,10 +125,25 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
 
     implementation(libs.coil.compose)
+    implementation(libs.billing.ktx) // R9
+    // R12
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.auth)
+    implementation(libs.firebase.firestore)
+    implementation(libs.kotlinx.coroutines.play.services)
+    // Firebase pulls in the empty "listenablefuture" stub; CameraX needs the real ListenableFuture from Guava.
+    implementation(libs.guava)
     implementation(libs.osmdroid)
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
 
     testImplementation(libs.junit)
+    // R24: app-layer tests on the JVM (Robolectric), including a Compose smoke test.
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

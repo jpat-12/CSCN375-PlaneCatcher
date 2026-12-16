@@ -51,6 +51,10 @@ Hilt wires it together in `di/AppModule.kt`. App paths are under `app/src/main/j
   `androiddebugkey`), so updates install in place and keep the collection. CI fails on any other signer.
   Not for a Play Store release. A phone with a pre-R41 build needs one uninstall, which wipes its catches.
 - **Versions:** bump `versionCode` and `versionName` in `app/build.gradle.kts`; the APK and CI download carry it.
+- **One-step install (R49):** with the phone on Wireless debugging (or USB), run
+  `powershell -File tools\install-latest.ps1` on the laptop. It finds the phone, downloads the newest passing
+  push build with `gh`, installs it in place and opens the app. Add `-Branch <branch>` to pick a branch; it refuses
+  to downgrade and says so.
 - **ADB over Wi-Fi** (Android 11+, same network):
   1. Developer options (tap Build number 7 times), then Wireless debugging on.
   2. Pair device with pairing code, then `adb pair <ip>:<pairing-port>` and the 6-digit code.
@@ -59,6 +63,29 @@ Hilt wires it together in `di/AppModule.kt`. App paths are under `app/src/main/j
   5. `adb shell dumpsys package com.planecatcher | grep versionName`.
 
   Use a Location Jump to get planes indoors; mock-location apps block catching.
+
+## Changing tiers without a release (R25)
+
+Edit `app/src/main/assets/tiers.json` on the default branch and **raise its `version`**. Phones download it
+(at most every 12 hours, on app start) from raw.githubusercontent.com and use it if the version is higher than
+what they have. The same file ships in the next APK.
+
+## Jump passes on Google Play (R9)
+
+`data/BillingRepository.kt` sells a consumable product `jump_pass_3` (3 passes; a pass skips a jump cooldown).
+To turn it on: create a Play Console developer account, upload a release-signed build (the shared debug key
+can't be used on Play), create the in-app product `jump_pass_3` with a price, and install from a Play testing
+track. Until then the jump card says the store isn't available.
+
+## Friends, leaderboard and cloud backup (R12, Firebase)
+
+Code: `data/social/SocialRepository.kt`, `ui/social/SocialScreen.kt` (Me > Friends). It switches on when
+`app/google-services.json` exists (committed, or from the `GOOGLE_SERVICES_JSON` Actions secret). Setup:
+1. console.firebase.google.com: new project, add an Android app with package `com.planecatcher`, download
+   `google-services.json`.
+2. Authentication > Sign-in method: enable Email/Password.
+3. Firestore Database: create it, then paste `firestore.rules` into the Rules tab and publish.
+4. Put the file in `app/` (or in the secret) and rebuild. Without it the Friends tab says it isn't set up.
 
 ## Tracker and R-numbers
 

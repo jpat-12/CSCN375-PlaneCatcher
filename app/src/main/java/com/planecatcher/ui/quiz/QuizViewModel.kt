@@ -4,10 +4,13 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.planecatcher.core.geo.Geo
+import com.planecatcher.core.rules.GameRules
 import com.planecatcher.core.quiz.QuizGenerator
 import com.planecatcher.core.quiz.QuizQuestion
 import com.planecatcher.core.radar.NearbyPlane
+import com.planecatcher.data.FlightRoute
 import com.planecatcher.data.PhotoRepository
+import com.planecatcher.data.RouteRepository
 import com.planecatcher.data.PlanePhoto
 import com.planecatcher.data.TierProvider
 import com.planecatcher.data.local.CaughtPlaneDao
@@ -46,6 +49,12 @@ sealed interface QuizUiState {
         val submitting: Boolean = false,
         /** R44: the answer just tapped, shown green or red for a moment before the result. */
         val chosen: Int? = null,
+        /** R17: where the flight is coming from and going to, when known. */
+        val route: FlightRoute? = null,
+        /** R21: wrong answers a hint has removed. */
+        val hidden: Set<Int> = emptySet(),
+        /** R21: points available to spend on a hint. */
+        val pointsAvailable: Int = 0,
     ) : QuizUiState
     data class Caught(
         val plane: CaughtPlaneEntity,
@@ -74,9 +83,11 @@ class QuizViewModel @Inject constructor(
     private val generator: QuizGenerator,
     private val tiers: TierProvider,
     private val photos: PhotoRepository,
+    private val routes: RouteRepository,
     private val clock: TrustedClock,
     private val progress: ProgressRepository,
     private val feedback: Feedback,
+    private val prefs: com.planecatcher.data.prefs.UserPrefs,
 ) : ViewModel() {
     private val hex: String = checkNotNull(savedState["hex"])
 
@@ -110,7 +121,12 @@ class QuizViewModel @Inject constructor(
                 tier = tiers.table.classify(a.typeCode, a.isMilitary),
             )
         }
-        if (plane == null) {
+        // R37: a plane must be in range of where the radar is *now*. A pop-up left over from an
+        // ended Location Jump points at a plane near the old jump spot, so it can't be caught.
+        val center = radar.center
+        if (plane == null ||
+            (center != null && Geo.distanceMiles(center, plane.aircraft.position) > GameRules.CATCH_RANGE_MILES + RANGE_SLACK_MILES)
+        ) {
             _state.value = QuizUiState.NotFound
             return
         }
@@ -121,12 +137,50 @@ class QuizViewModel @Inject constructor(
         }
         // A retry after a wrong answer gets a different question.
         val question = generator.generate(plane.aircraft, avoidKind = lock?.failedKind)
-        _state.value = QuizUiState.Asking(plane, question, photos.cached(hex))
+        val cachedRoute = routes.cached(plane.aircraft.callsign)
+        _state.value = QuizUiState.Asking(
+            plane, question, photos.cached(hex), route = cachedRoute,
+            pointsAvailable = progress.current().availablePoints,
+        )
+        // R17: fetch the route in parallel with the photo.
+        if (cachedRoute == null) {
+            viewModelScope.launch {
+                val route = routes.routeFor(plane.aircraft) ?: return@launch
+                (_state.value as? QuizUiState.Asking)?.let { _state.value = it.copy(route = route) }
+            }
+        }
         if (photos.cached(hex) == null) {
             val photo = photos.photoFor(hex)
             (_state.value as? QuizUiState.Asking)?.let { _state.value = it.copy(photo = photo) }
         }
     }
+
+    /** R21: spend points to remove two wrong answers. */
+    fun useHint() {
+        val asking = _state.value as? QuizUiState.Asking ?: return
+        if (asking.submitting || asking.hidden.isNotEmpty() || hinting) return
+        hinting = true
+        viewModelScope.launch {
+            try {
+                val available = progress.current().availablePoints
+                if (available < GameRules.QUIZ_HINT_COST) {
+                    (_state.value as? QuizUiState.Asking)?.let { _state.value = it.copy(pointsAvailable = available) }
+                    return@launch
+                }
+                prefs.addPointsSpent(GameRules.QUIZ_HINT_COST)
+                (_state.value as? QuizUiState.Asking)?.let {
+                    _state.value = it.copy(
+                        hidden = it.question.hintRemovals(),
+                        pointsAvailable = available - GameRules.QUIZ_HINT_COST,
+                    )
+                }
+            } finally {
+                hinting = false
+            }
+        }
+    }
+
+    private var hinting = false
 
     fun answer(choice: Int) {
         val asking = _state.value as? QuizUiState.Asking ?: return
@@ -165,6 +219,11 @@ class QuizViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    private companion object {
+        /** Planes move ~0.15 mi/s; allow a little drift between the last poll and opening the quiz. */
+        const val RANGE_SLACK_MILES = 2.0
     }
 }
 

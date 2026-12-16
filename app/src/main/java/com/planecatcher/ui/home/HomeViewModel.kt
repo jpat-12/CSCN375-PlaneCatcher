@@ -6,7 +6,9 @@ import com.planecatcher.core.radar.NearbyPlane
 import com.planecatcher.core.rules.GameRules
 import com.planecatcher.core.rules.JumpStatus
 import com.planecatcher.core.rules.JumpTarget
+import com.planecatcher.data.FlightRoute
 import com.planecatcher.data.PhotoRepository
+import com.planecatcher.data.RouteRepository
 import com.planecatcher.data.PlanePhoto
 import com.planecatcher.data.local.CaughtPlaneDao
 import com.planecatcher.data.local.QuizLockDao
@@ -40,6 +42,8 @@ data class PopupState(
     val caught: Boolean,
     /** Non-null while the plane's quiz is locked after a wrong answer. */
     val lockedUntilMs: Long?,
+    /** R17: where the flight is coming from and going to, when known. */
+    val route: FlightRoute? = null,
 )
 
 data class HomeUiState(
@@ -59,6 +63,8 @@ class HomeViewModel @Inject constructor(
     private val tracker: RadarTracker,
     private val jumpManager: JumpManager,
     private val photos: PhotoRepository,
+    private val routes: RouteRepository,
+    private val billing: com.planecatcher.data.BillingRepository,
     private val clock: TrustedClock,
     private val feedback: Feedback,
     private val popupMemory: PopupMemory,
@@ -67,8 +73,15 @@ class HomeViewModel @Inject constructor(
     lockDao: QuizLockDao,
     prefs: UserPrefs,
 ) : ViewModel() {
+    private val prefsForPasses = prefs
 
-    private data class PopupSelection(val plane: NearbyPlane, val photo: PlanePhoto?, val loading: Boolean)
+
+    private data class PopupSelection(
+        val plane: NearbyPlane,
+        val photo: PlanePhoto?,
+        val loading: Boolean,
+        val route: FlightRoute? = null,
+    )
 
     private val selection = MutableStateFlow<PopupSelection?>(null)
 
@@ -78,6 +91,7 @@ class HomeViewModel @Inject constructor(
     private val dismissedAt get() = popupMemory.dismissedAt
     private val autoShown get() = popupMemory.autoShown
     private var photoJob: Job? = null
+    private var routeJob: Job? = null
     private var holding = false
     /** A plane a notification asked us to show, waiting for the radar to report it. */
     private var pendingHex: String? = null
@@ -99,6 +113,7 @@ class HomeViewModel @Inject constructor(
                 photoLoading = s.loading,
                 caught = live.hex in caughtSet,
                 lockedUntilMs = lockMap[live.hex]?.takeIf { it > nowMs },
+                route = s.route,
             )
         }
         HomeUiState(radar, jump, caughtSet, lockMap, settings, popup, nowMs)
@@ -117,6 +132,15 @@ class HomeViewModel @Inject constructor(
                         pendingHex = null
                         _spotted.value = it
                         return@collect
+                    }
+                }
+                // R37: close a pop-up for a plane far from where the radar is now (e.g. a jump ended).
+                val c = radar.center
+                selection.value?.let { sel ->
+                    if (c != null && com.planecatcher.core.geo.Geo.distanceMiles(c, sel.plane.aircraft.position) >
+                        GameRules.CATCH_RANGE_MILES + 2.0
+                    ) {
+                        selection.value = null
                     }
                 }
                 // Drop the banner once its plane is caught, locked or out of range; keep it live otherwise.
@@ -186,6 +210,22 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch { jumpManager.activate(target) }
     }
 
+    /** R9: jump passes bought in the store. */
+    val jumpPasses: StateFlow<Int> = prefsForPasses.jumpPasses
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+    val store: StateFlow<com.planecatcher.data.StoreState> = billing.state
+    val storeMessage: StateFlow<String?> = billing.message
+
+    fun connectStore() = billing.connect()
+    fun buyPasses(activity: android.app.Activity) = billing.buy(activity)
+    fun clearStoreMessage() = billing.clearMessage()
+
+    fun useJumpPass() {
+        viewModelScope.launch {
+            if (jumpManager.usePass().isSuccess) feedback.play(Sfx.REWARD)
+        }
+    }
+
     /** R8: spend points to skip the jump cooldown. */
     fun rechargeJump() {
         viewModelScope.launch {
@@ -199,8 +239,20 @@ class HomeViewModel @Inject constructor(
 
     private fun open(plane: NearbyPlane) {
         photoJob?.cancel()
+        routeJob?.cancel()
         val cachedPhoto = photos.cached(plane.hex)
-        selection.value = PopupSelection(plane, cachedPhoto, loading = cachedPhoto == null)
+        val cachedRoute = routes.cached(plane.aircraft.callsign)
+        selection.value = PopupSelection(plane, cachedPhoto, loading = cachedPhoto == null, route = cachedRoute)
+        // R17: look up the flight's route alongside the photo.
+        if (cachedRoute == null) {
+            routeJob = viewModelScope.launch {
+                val route = routes.routeFor(plane.aircraft) ?: return@launch
+                selection.value = selection.value
+                    ?.takeIf { it.plane.hex == plane.hex }
+                    ?.copy(route = route)
+                    ?: selection.value
+            }
+        }
         if (cachedPhoto == null) {
             photoJob = viewModelScope.launch {
                 val photo = photos.photoFor(plane.hex)

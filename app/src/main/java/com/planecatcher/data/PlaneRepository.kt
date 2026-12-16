@@ -6,6 +6,7 @@ import com.planecatcher.data.remote.AdsbFiApi
 import com.planecatcher.data.remote.AdsbLolApi
 import com.planecatcher.data.remote.PointResponse
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import retrofit2.HttpException
 import java.io.IOException
 import javax.inject.Inject
@@ -58,4 +59,19 @@ class AdsbRepository @Inject constructor(
 
     // ~11 m precision is plenty and keeps URLs short.
     private fun round4(v: Double) = Math.round(v * 10_000) / 10_000.0
+}
+
+/** R16: live data normally; scripted planes from [com.planecatcher.core.sim.SimulatedTraffic] in test mode. */
+@Singleton
+class SwitchingPlaneRepository @Inject constructor(
+    private val live: AdsbRepository,
+    private val prefs: com.planecatcher.data.prefs.UserPrefs,
+    private val clock: com.planecatcher.data.time.TrustedClock,
+) : PlaneRepository {
+    override suspend fun aircraftNear(center: GeoPoint, radiusNm: Int): List<Aircraft> =
+        if (prefs.settings.first().testMode) {
+            com.planecatcher.core.sim.SimulatedTraffic.aircraftNear(center, clock.now())
+        } else {
+            live.aircraftNear(center, radiusNm)
+        }
 }

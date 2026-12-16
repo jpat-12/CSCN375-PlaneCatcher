@@ -154,7 +154,7 @@ fun MapScreen(
         item {
             JumpCard(
                 state.jump, onOpen = { showJumpSheet = true }, onEnd = vm::endJump, modifier = Modifier.fillMaxWidth(),
-                availablePoints = progress?.availablePoints, onRecharge = vm::rechargeJump,
+                availablePoints = progress?.availablePoints, onRecharge = vm::rechargeJump, shop = rememberJumpShop(vm),
             )
         }
     }
@@ -185,8 +185,12 @@ private fun PlaneMap(
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
             map.onPause()
-            map.onDetach()
         }
+    }
+    // R50: detach only when the map leaves the screen. Detaching when the lifecycle owner changed
+    // (e.g. tapping Map right after a catch) left a dead MapView that crashed the next update.
+    DisposableEffect(map) {
+        onDispose { map.onDetach() }
     }
     val holder = remember { MapState() }
 
@@ -223,6 +227,8 @@ private fun PlaneMap(
                 view.overlays.add(
                     Marker(view).apply {
                         position = GeoPoint(p.aircraft.lat, p.aircraft.lon)
+                        // R23: name the marker for accessibility services.
+                        title = "${p.tier.displayName} ${p.aircraft.typeCode ?: ""} ${p.aircraft.displayName}".trim()
                         icon = planeIcon(context, tierColors.getValue(p.tier))
                         rotation = -(p.aircraft.headingDeg ?: 0.0).toFloat()
                         isFlat = true

@@ -1,8 +1,10 @@
 package com.planecatcher.domain
 
 import com.planecatcher.core.progress.CatchRecord
+import com.planecatcher.core.progress.CatchStats
 import com.planecatcher.core.progress.Progress
 import com.planecatcher.core.progress.ProgressSummary
+import com.planecatcher.core.progress.Stats
 import com.planecatcher.data.local.CaughtPlaneDao
 import com.planecatcher.data.local.CaughtPlaneEntity
 import com.planecatcher.data.prefs.UserPrefs
@@ -35,6 +37,12 @@ class ProgressRepository @Inject constructor(
         ticker(60_000L).map { today() }.distinctUntilChanged(),
         prefs.pointsSpent,
     ) { catches, day, spent -> summarize(catches, day, spent) }
+
+    /** R18: catches per day, rarest find, most-caught types and records. */
+    val stats: Flow<CatchStats> = combine(
+        caughtDao.observeAll(),
+        ticker(60_000L).map { today() }.distinctUntilChanged(),
+    ) { catches, day -> Stats.compute(catches.map { it.toRecord() }, day, ZoneId.systemDefault()) }
 
     suspend fun current(): ProgressSummary =
         summarize(caughtDao.observeAll().first(), today(), prefs.pointsSpent.first())

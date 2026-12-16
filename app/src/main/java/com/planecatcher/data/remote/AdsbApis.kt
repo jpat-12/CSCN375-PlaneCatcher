@@ -8,7 +8,9 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNames
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
+import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.POST
 import retrofit2.http.Path
 
 /**
@@ -36,6 +38,10 @@ interface AdsbLolApi {
         @Path("lon") lon: Double,
         @Path("radius") radiusNm: Int,
     ): PointResponse
+
+    /** R17: origin and destination airports by callsign (crowd-sourced route database). */
+    @POST("api/0/routeset")
+    suspend fun routeset(@Body body: RouteSetRequest): List<RouteDto>
 
     companion object {
         const val BASE_URL = "https://api.adsb.lol/"
@@ -84,3 +90,34 @@ data class AircraftDto(
         )
     }
 }
+
+/** R17: request body for adsb.lol's routeset; lat/lng let it pick the plausible leg. */
+@Serializable
+data class RouteSetRequest(val planes: List<RoutePlane>)
+
+@Serializable
+data class RoutePlane(val callsign: String, val lat: Double, val lng: Double)
+
+/** R17: one route answer. Fields are optional because the database is crowd-sourced. */
+@Serializable
+data class RouteDto(
+    val callsign: String? = null,
+    @SerialName("_airport_codes_iata") val iataCodes: String? = null,
+    @SerialName("airport_codes") val icaoCodes: String? = null,
+    @SerialName("_airports") val airports: List<RouteAirportDto> = emptyList(),
+    /** true/false or 1/0 depending on the API version. */
+    val plausible: JsonElement? = null,
+) {
+    val isPlausible: Boolean
+        get() = (plausible as? JsonPrimitive)?.let { p ->
+            p.content.equals("true", ignoreCase = true) || (p.intOrNull ?: 0) > 0
+        } ?: false
+}
+
+@Serializable
+data class RouteAirportDto(
+    val iata: String? = null,
+    val icao: String? = null,
+    val name: String? = null,
+    val location: String? = null,
+)

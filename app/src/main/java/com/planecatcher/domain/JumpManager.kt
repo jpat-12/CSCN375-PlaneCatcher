@@ -72,6 +72,19 @@ class JumpManager @Inject constructor(
         }
     }
 
+    /** R9: uses a bought jump pass to end the cooldown now. */
+    suspend fun usePass(): Result<Unit> = mutex.withLock {
+        val next = LocationJump.recharge(prefs.jumpState.first(), clock.now())
+        next.fold(
+            onSuccess = {
+                if (!prefs.usePass()) return@withLock Result.failure(IllegalStateException("No jump passes left"))
+                prefs.setJumpState(it)
+                Result.success(Unit)
+            },
+            onFailure = { Result.failure(it) },
+        )
+    }
+
     /** Called after a successful catch; ends an active jump and starts the cooldown. */
     suspend fun onPlaneCaught() = mutex.withLock {
         val before = prefs.jumpState.first()
